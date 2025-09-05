@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getNotificationsForUser, markNotificationAsRead } from '@/lib/notifications';
@@ -40,7 +41,9 @@ function formatDate(date: string | Date | Timestamp): string {
 
 function NotificationRow({ notification }: { notification: Notification }) {
     const { user } = useAuth();
+    const router = useRouter();
     const { toast } = useToast();
+    const [actionTaken, setActionTaken] = useState<'accepted' | 'declined' | null>(null);
     const [isActioning, setIsActioning] = useState(false);
     const currentUserId = user!.uid;
 
@@ -68,15 +71,24 @@ function NotificationRow({ notification }: { notification: Notification }) {
         try {
             await handleContactRequest(notification.id, data.fromUserId, currentUserId, action);
             await markNotificationAsRead(notification.id);
-            toast({
-                title: `Invitation ${action === 'accept' ? 'Accepted' : 'Declined'}`,
-                description: `You have ${action === 'accept' ? 'added' : 'declined'} ${data.fromUserName}.`,
-            });
+            setActionTaken(action === 'accept' ? 'accepted' : 'declined');
+
+            if (action === 'accept') {
+                 toast({
+                    title: 'Invitation Accepted',
+                    description: `You are now connected with ${data.fromUserName}.`,
+                });
+                router.push(`/people/${data.fromUserId}`);
+            } else {
+                 toast({
+                    title: 'Invitation Declined',
+                });
+            }
         } catch (error) {
              toast({ title: 'Error', description: `Failed to ${action} invitation.`, variant: 'destructive' });
-        } finally {
-            setIsActioning(false);
+             setIsActioning(false);
         }
+        // No finally block for isActioning, as we want buttons to stay disabled.
     }
     
     const data = notification.data;
@@ -113,7 +125,7 @@ function NotificationRow({ notification }: { notification: Notification }) {
                 {formatDate(notification.createdAt)}
             </TableCell>
             <TableCell className="text-right">
-                {notification.type === 'contact_invite' && (
+                {notification.type === 'contact_invite' && !actionTaken && (
                      <div className="flex items-center justify-end gap-2">
                         <Button size="sm" variant="outline" onClick={() => handleContactAction('accept')} disabled={isActioning}>
                             <Check className="mr-2 h-4 w-4" /> Accept
@@ -131,6 +143,16 @@ function NotificationRow({ notification }: { notification: Notification }) {
                         <Button size="sm" variant="outline" onClick={() => handleExpenseAction('reject')} disabled={isActioning}>
                             <X className="mr-2 h-4 w-4" /> Reject
                         </Button>
+                    </div>
+                )}
+                {actionTaken === 'accepted' && (
+                    <div className="flex items-center justify-end gap-2 text-green-600 font-medium">
+                        <Check className="h-4 w-4" /> Accepted
+                    </div>
+                )}
+                {actionTaken === 'declined' && (
+                     <div className="flex items-center justify-end gap-2 text-red-600 font-medium">
+                        <X className="h-4 w-4" /> Declined
                     </div>
                 )}
             </TableCell>
