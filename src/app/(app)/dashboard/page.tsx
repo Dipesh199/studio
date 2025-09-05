@@ -17,6 +17,7 @@ import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getGroupsForUser } from '@/lib/groups';
 import { getExpensesForUser } from '@/lib/expenses';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -174,15 +175,36 @@ export default function DashboardPage() {
                 <ul className="space-y-4">
                 {recentExpenses.map((expense) => {
                     const payer = users.find((u) => u.id === expense.paidById);
-                    let groupName = 'Personal Expense';
-                    if (expense.groupId !== 'personal') {
-                        const group = groups.find((g) => g.id === expense.groupId);
-                        groupName = group?.name || 'A group';
+                    const isPersonal = expense.groupId === 'personal';
+                    const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
+                    const youPaid = expense.paidById === currentUserId;
+                    
+                    let descriptionText = '';
+                    if (youPaid) {
+                        descriptionText = 'You paid for';
                     } else {
-                        const otherMemberId = expense.participants.find(p => p !== expense.paidById);
-                        const otherMember = users.find(u => u.id === otherMemberId);
-                        groupName = `Personal with ${otherMember?.name || '... '}`
+                        descriptionText = `${payer?.name || 'Someone'} paid for`;
                     }
+                    
+                    let share = expense.amount / expense.participants.length;
+                    
+                    let subheadingText = '';
+                    if (isPersonal) {
+                        const otherMemberId = expense.participants.find(p => p !== currentUserId);
+                        const otherMember = users.find(u => u.id === otherMemberId);
+                        if(youPaid) {
+                            subheadingText = `You lent ${otherMember?.name || 'someone'} ${formatCurrency(share)}`;
+                        } else {
+                            subheadingText = `${payer?.name || 'Someone'} lent you ${formatCurrency(share)}`;
+                        }
+                    } else { // Group expense
+                        if(youPaid) {
+                            subheadingText = `You lent the group ${formatCurrency(expense.amount - share)}`;
+                        } else {
+                            subheadingText = `You borrowed ${formatCurrency(share)}`;
+                        }
+                    }
+
 
                     return (
                     <li key={expense.id} className="flex items-center justify-between">
@@ -191,14 +213,23 @@ export default function DashboardPage() {
                             <CircleDollarSign className="h-5 w-5 text-secondary-foreground" />
                         </div>
                         <div>
-                            <p className="font-medium">{expense.description}</p>
+                            <div className="flex items-center gap-2">
+                                <p className="font-medium">{expense.description}</p>
+                                {group ? (
+                                    <Badge variant="outline">{group.name}</Badge>
+                                ) : (
+                                    <Badge variant="secondary">Personal</Badge>
+                                )}
+                            </div>
                             <p className="text-sm text-muted-foreground">
-                            {payer?.id === currentUserId ? 'You' : payer?.name} paid for {groupName}
+                                {subheadingText}
                             </p>
                         </div>
                         </div>
                         <div className="text-right">
-                            <p className="font-medium">{formatCurrency(expense.amount)}</p>
+                            <p className={`font-medium ${youPaid ? 'text-green-600' : 'text-red-600'}`}>
+                                {youPaid ? '+' : '-'} {formatCurrency(youPaid ? expense.amount - share : share)}
+                            </p>
                             <p className="text-sm text-muted-foreground">{new Date(expense.date).toLocaleDateString()}</p>
                         </div>
                     </li>
