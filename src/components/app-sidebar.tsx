@@ -34,7 +34,7 @@ export default function AppSidebar() {
   const pathname = usePathname();
   const { user, signOut, loading } = useAuth();
   const [allUsers, setAllUsers] = useState<User[]>([]);
-  const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
+  const [isAddPersonalExpenseOpen, setAddPersonalExpenseOpen] = useState(false);
 
   const expensesQuery = useMemo(() => (user ? getExpensesForUser(user.uid) : null), [user]);
   const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
@@ -123,7 +123,7 @@ export default function AppSidebar() {
                     People
                 </div>
                  <SidebarGroupAction asChild>
-                    <button onClick={() => setAddExpenseOpen(true)} aria-label="Add personal expense">
+                    <button onClick={() => setAddPersonalExpenseOpen(true)} aria-label="Add personal expense">
                         <Plus />
                     </button>
                 </SidebarGroupAction>
@@ -184,11 +184,12 @@ export default function AppSidebar() {
         )}
       </SidebarFooter>
        <SaveExpenseDialog
-        open={isAddExpenseOpen}
-        onOpenChange={setAddExpenseOpen}
+        open={isAddPersonalExpenseOpen}
+        onOpenChange={setAddPersonalExpenseOpen}
         groups={[]}
         users={allUsers}
         currentUserId={user.uid}
+        defaultToPersonal
       />
     </>
   );

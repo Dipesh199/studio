@@ -66,6 +66,7 @@ interface SaveExpenseDialogProps {
   users: User[];
   currentUserId: string;
   expenseToEdit?: Expense | null;
+  defaultToPersonal?: boolean;
 }
 
 export default function SaveExpenseDialog({
@@ -75,6 +76,7 @@ export default function SaveExpenseDialog({
   users,
   currentUserId,
   expenseToEdit,
+  defaultToPersonal = false,
 }: SaveExpenseDialogProps) {
   const { toast } = useToast();
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -84,7 +86,13 @@ export default function SaveExpenseDialog({
 
   // If only one group is passed, it's the context for the expense.
   const isGroupContext = groups.length === 1 && groups[0].id !== 'personal';
-  const defaultGroupId = isGroupContext ? groups[0].id : '';
+  
+  const getDefaultGroupId = () => {
+    if (isGroupContext) return groups[0].id;
+    if (defaultToPersonal) return 'personal';
+    return '';
+  }
+
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
@@ -108,13 +116,13 @@ export default function SaveExpenseDialog({
         form.reset({
           description: '',
           amount: 0,
-          groupId: defaultGroupId,
+          groupId: getDefaultGroupId(),
           paidById: currentUserId,
           personalExpenseUserId: '',
         });
       }
     }
-  }, [open, isEditMode, expenseToEdit, defaultGroupId, currentUserId, form]);
+  }, [open, isEditMode, expenseToEdit, isGroupContext, defaultToPersonal, currentUserId, form, groups]);
 
 
   const selectedGroupId = form.watch('groupId');
