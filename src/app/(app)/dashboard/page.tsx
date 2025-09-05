@@ -3,7 +3,6 @@
 
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
-import AddExpenseDialog from '@/components/add-expense-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { users, groups, expenses, getCurrentUserId } from '@/lib/data';
@@ -11,8 +10,8 @@ import { calculateBalances } from '@/lib/balance';
 import type { User } from '@/lib/types';
 import { CircleDollarSign, Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
-import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useAuth } from '@/contexts/auth-context';
+import AddExpenseDialog from '@/components/add-expense-dialog';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -34,10 +33,18 @@ export default function DashboardPage() {
 
   const recentExpenses = [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
+  const filteredGroups = groups.filter(group => group.members.includes(currentUserId));
+  const groupUsers = users.filter(u => filteredGroups.flatMap(g => g.members).includes(u.id));
+
   return (
     <>
       <PageHeader title="Dashboard">
-        <AddExpenseDialog trigger={<Button>Add Expense</Button>} />
+        <AddExpenseDialog
+            trigger={<Button>Add Expense</Button>}
+            groups={filteredGroups}
+            users={groupUsers}
+            currentUserId={currentUserId}
+          />
       </PageHeader>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
