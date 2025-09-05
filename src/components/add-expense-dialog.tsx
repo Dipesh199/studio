@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useToast } from '@/hooks/use-toast';
@@ -14,7 +14,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogClose,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -33,10 +32,13 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import type { User, Group } from '@/lib/types';
+import type { User, Group, Expense } from '@/lib/types';
 import { getExpenseSuggestion } from '@/lib/actions';
 import { Wand2 } from 'lucide-react';
 import { Separator } from './ui/separator';
+import { createExpense } from '@/lib/expenses';
+import { addDoc, collection } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 const expenseSchema = z.object({
   description: z.string().min(1, 'Description is required.'),
@@ -74,6 +76,7 @@ export default function AddExpenseDialog({
 }: AddExpenseDialogProps) {
   const { toast } = useToast();
   const [isSuggesting, setIsSuggesting] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
@@ -91,12 +94,13 @@ export default function AddExpenseDialog({
   const availablePayers = useMemo(() => {
     if (selectedGroupId === 'personal') {
       const personalExpenseUserId = form.watch('personalExpenseUserId');
+      if (!personalExpenseUserId) return users.filter(u => u.id === currentUserId);
       const selectedUser = users.find(u => u.id === personalExpenseUserId);
       const currentUser = users.find(u => u.id === currentUserId);
       return [currentUser, selectedUser].filter(Boolean) as User[];
     }
     const group = groups.find(g => g.id === selectedGroupId);
-    if (!group) return users;
+    if (!group) return users.filter(u => u.id === currentUserId); // Default to just current user if no group selected
     return users.filter(u => group.members.includes(u.id));
   }, [selectedGroupId, groups, users, currentUserId, form.watch('personalExpenseUserId')]);
   
@@ -119,7 +123,7 @@ export default function AddExpenseDialog({
         form.setValue('amount', suggestion.amount, { shouldValidate: true });
         toast({
           title: 'Suggestion applied!',
-          description: `We\'ve set the amount to $${suggestion.amount}.`,
+          description: `We've set the amount to $${suggestion.amount}.`,
         });
       } else {
         toast({
@@ -140,21 +144,52 @@ export default function AddExpenseDialog({
     }
   };
 
-  const onSubmit = (data: ExpenseFormValues) => {
-    // In a real app, you would add this expense to your state/database
-    console.log('Expense data:', data);
-    toast({
-      title: 'Expense Added!',
-      description: `${data.description} for $${data.amount} has been recorded.`,
-    });
-    form.reset({
+  const onSubmit = async (data: ExpenseFormValues) => {
+    setIsSubmitting(true);
+
+    let participants: string[] = [];
+    if (data.groupId === 'personal') {
+      participants = [data.paidById, data.personalExpenseUserId!];
+    } else {
+      const group = groups.find(g => g.id === data.groupId);
+      if (group) {
+        participants = group.members;
+      }
+    }
+
+    const newExpense: Omit<Expense, 'id'> = {
+      description: data.description,
+      amount: data.amount,
+      groupId: data.groupId,
+      paidById: data.paidById,
+      participants: participants,
+      date: new Date().toISOString(),
+    };
+    
+    try {
+      await createExpense(newExpense);
+      toast({
+        title: 'Expense Added!',
+        description: `${data.description} for $${data.amount} has been recorded.`,
+      });
+      form.reset({
         description: '',
         amount: 0,
         groupId: '',
         paidById: currentUserId,
         personalExpenseUserId: '',
-    });
-    onOpenChange(false);
+      });
+      onOpenChange(false);
+    } catch (error) {
+      console.error('Failed to create expense', error);
+      toast({
+        variant: 'destructive',
+        title: 'Failed to add expense',
+        description: 'An error occurred while saving the expense.',
+      });
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -204,7 +239,7 @@ export default function AddExpenseDialog({
                   <FormItem>
                     <FormLabel>Amount</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="0.00" {...field} />
+                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -286,7 +321,7 @@ export default function AddExpenseDialog({
                       <SelectContent>
                         {availablePayers.map((user) => (
                           <SelectItem key={user.id} value={user.id}>
-                            {user.name}
+                            {user.name === users.find(u=>u.id === currentUserId)?.name ? 'You' : user.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -299,9 +334,11 @@ export default function AddExpenseDialog({
             
             <DialogFooter>
                <DialogClose asChild>
-                <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button variant="ghost">Cancel</Button>
               </DialogClose>
-              <Button type="submit">Save Expense</Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Saving...' : 'Save Expense'}
+              </Button>
             </DialogFooter>
           </form>
         </Form>

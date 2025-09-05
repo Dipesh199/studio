@@ -1,3 +1,4 @@
+
 export type User = {
   id: string;
   name: string;
@@ -16,6 +17,7 @@ export type Expense = {
   description: string;
   amount: number;
   paidById: string;
-  groupId: string;
+  groupId: string; // 'personal' for personal expenses
+  participants: string[]; // for personal expenses or group expense members at the time of creation
   date: string; // ISO string
 };

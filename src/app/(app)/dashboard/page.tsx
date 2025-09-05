@@ -5,15 +5,18 @@ import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { groups, expenses, getCurrentUserId } from '@/lib/data';
 import { calculateBalances } from '@/lib/balance';
-import type { User } from '@/lib/types';
+import type { User, Group, Expense } from '@/lib/types';
 import { CircleDollarSign, Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import AddExpenseDialog from '@/components/add-expense-dialog';
 import { useState, useEffect } from 'react';
 import { getAllUsers } from '@/lib/users';
+import { useFirestoreQuery } from '@/hooks/use-firestore-query';
+import { getGroupsForUser } from '@/lib/groups';
+import { getExpensesForUser } from '@/lib/expenses';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -27,6 +30,12 @@ export default function DashboardPage() {
   const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
 
+  const currentUserId = user!.uid;
+  const currentUser = { id: user!.uid, name: user!.displayName || 'Anonymous', avatarUrl: user!.photoURL || '', email: user!.email || '' } as User;
+  
+  const { data: groups, loading: groupsLoading } = useFirestoreQuery(getGroupsForUser(currentUserId));
+  const { data: expenses, loading: expensesLoading } = useFirestoreQuery(getExpensesForUser(currentUserId));
+  
   useEffect(() => {
     async function loadUsers() {
       const allUsers = await getAllUsers();
@@ -35,21 +44,53 @@ export default function DashboardPage() {
     loadUsers();
   }, []);
   
-  const currentUserId = user ? user.uid : getCurrentUserId();
-  const currentUser = { id: user?.uid, name: user?.displayName, avatarUrl: user?.photoURL, email: user?.email } as User;
-  
-  const allBalances = calculateBalances(currentUserId, expenses, users);
+  if (groupsLoading || expensesLoading || !users.length) {
+    return (
+      <>
+        <PageHeader title="Dashboard">
+          <Button disabled>Add Expense</Button>
+        </PageHeader>
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <Card className="lg:col-span-1">
+            <CardHeader>
+              <Skeleton className="h-4 w-24" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-8 w-32 mb-2" />
+              <Skeleton className="h-3 w-48" />
+            </CardContent>
+          </Card>
+           <Card className="lg:col-span-2">
+            <CardHeader>
+               <Skeleton className="h-5 w-32" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-10 w-full mb-4" />
+              <Skeleton className="h-10 w-full" />
+            </CardContent>
+          </Card>
+           <Card className="md:col-span-2 lg:col-span-3">
+            <CardHeader>
+               <Skeleton className="h-5 w-32" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-12 w-full mb-4" />
+               <Skeleton className="h-12 w-full mb-4" />
+              <Skeleton className="h-12 w-full" />
+            </CardContent>
+          </Card>
+        </div>
+      </>
+    );
+  }
+
+  const allBalances = calculateBalances(currentUserId, expenses, users, groups);
   
   const totalOwedToYou = allBalances.reduce((acc, b) => (b.type === 'owesYou' ? acc + b.amount : acc), 0);
   const totalYouOwe = allBalances.reduce((acc, b) => (b.type === 'youOwe' ? acc + b.amount : acc), 0);
   const netBalance = totalOwedToYou - totalYouOwe;
 
   const recentExpenses = [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
-
-  const filteredGroups = groups.filter(group => group.members.includes(currentUserId));
-  
-  // All users except the current one are available for personal expenses
-  const otherUsers = users.filter(u => u.id !== currentUserId);
 
   return (
     <>
@@ -60,7 +101,7 @@ export default function DashboardPage() {
       <AddExpenseDialog
         open={isAddExpenseOpen}
         onOpenChange={setAddExpenseOpen}
-        groups={filteredGroups}
+        groups={groups}
         users={users}
         currentUserId={currentUserId}
       />
@@ -124,31 +165,44 @@ export default function DashboardPage() {
             <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-4">
-              {recentExpenses.map((expense) => {
-                const payer = users.find((u) => u.id === expense.paidById);
-                const group = groups.find((g) => g.id === expense.groupId);
-                return (
-                  <li key={expense.id} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
-                        <CircleDollarSign className="h-5 w-5 text-secondary-foreground" />
-                      </div>
-                      <div>
-                        <p className="font-medium">{expense.description}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {payer?.name} paid for {group?.name || 'a personal expense'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                        <p className="font-medium">{formatCurrency(expense.amount)}</p>
-                        <p className="text-sm text-muted-foreground">{new Date(expense.date).toLocaleDateString()}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            {recentExpenses.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No recent expenses to show.</p>
+            ) : (
+                <ul className="space-y-4">
+                {recentExpenses.map((expense) => {
+                    const payer = users.find((u) => u.id === expense.paidById);
+                    let groupName = 'Personal Expense';
+                    if (expense.groupId !== 'personal') {
+                        const group = groups.find((g) => g.id === expense.groupId);
+                        groupName = group?.name || 'A group';
+                    } else {
+                        const otherMemberId = expense.participants.find(p => p !== expense.paidById);
+                        const otherMember = users.find(u => u.id === otherMemberId);
+                        groupName = `Personal with ${otherMember?.name || '... '}`
+                    }
+
+                    return (
+                    <li key={expense.id} className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+                            <CircleDollarSign className="h-5 w-5 text-secondary-foreground" />
+                        </div>
+                        <div>
+                            <p className="font-medium">{expense.description}</p>
+                            <p className="text-sm text-muted-foreground">
+                            {payer?.id === currentUserId ? 'You' : payer?.name} paid for {groupName}
+                            </p>
+                        </div>
+                        </div>
+                        <div className="text-right">
+                            <p className="font-medium">{formatCurrency(expense.amount)}</p>
+                            <p className="text-sm text-muted-foreground">{new Date(expense.date).toLocaleDateString()}</p>
+                        </div>
+                    </li>
+                    );
+                })}
+                </ul>
+            )}
           </CardContent>
         </Card>
       </div>

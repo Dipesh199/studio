@@ -24,6 +24,8 @@ import { useAuth } from '@/contexts/auth-context';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
 import { getAllUsers } from '@/lib/users';
+import { createGroup } from '@/lib/groups';
+import { X } from 'lucide-react';
 
 const createGroupSchema = z.object({
   name: z.string().min(1, 'Group name is required.'),
@@ -35,18 +37,17 @@ type CreateGroupFormValues = z.infer<typeof createGroupSchema>;
 interface CreateGroupDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onGroupCreated: (newGroup: Group) => void;
 }
 
 export default function CreateGroupDialog({
   open,
   onOpenChange,
-  onGroupCreated,
 }: CreateGroupDialogProps) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [allUsers, setAllUsers] = useState<User[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     async function fetchUsers() {
@@ -78,36 +79,46 @@ export default function CreateGroupDialog({
   const handleAddMember = (userId: string) => {
     const currentMembers = form.getValues('members');
     if (!currentMembers.includes(userId)) {
-      form.setValue('members', [...currentMembers, userId]);
+      form.setValue('members', [...currentMembers, userId], { shouldValidate: true });
     }
   };
 
   const handleRemoveMember = (userId: string) => {
     const currentMembers = form.getValues('members');
-    form.setValue('members', currentMembers.filter(id => id !== userId));
+    form.setValue('members', currentMembers.filter(id => id !== userId), { shouldValidate: true });
   }
 
-  const onSubmit = (data: CreateGroupFormValues) => {
+  const onSubmit = async (data: CreateGroupFormValues) => {
     if (!currentUser) {
         toast({ title: "Error", description: "You must be logged in to create a group.", variant: "destructive" });
         return;
     }
+    setIsSubmitting(true);
     
-    const newGroup: Group = {
-      id: `group-${Date.now()}`,
-      name: data.name,
-      members: [...data.members, currentUser.uid],
-    };
-    
-    onGroupCreated(newGroup);
-    
-    toast({
-      title: 'Group Created!',
-      description: `The group "${data.name}" has been successfully created.`,
-    });
-    form.reset({ name: '', members: [] });
-    setSearchQuery('');
-    onOpenChange(false);
+    try {
+        await createGroup({
+            name: data.name,
+            members: [...data.members, currentUser.uid],
+        });
+        
+        toast({
+          title: 'Group Created!',
+          description: `The group "${data.name}" has been successfully created.`,
+        });
+
+        form.reset({ name: '', members: [] });
+        setSearchQuery('');
+        onOpenChange(false);
+    } catch (error) {
+        console.error('Failed to create group:', error);
+        toast({
+            title: 'Error creating group',
+            description: 'There was a problem saving your group. Please try again.',
+            variant: 'destructive',
+        })
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -161,7 +172,7 @@ export default function CreateGroupDialog({
                                <AvatarFallback>{user.name ? user.name[0] : 'U'}</AvatarFallback>
                              </Avatar>
                              <div>
-                                <p className="font-medium">{user.name}</p>
+                                <p className="font-medium text-sm">{user.name}</p>
                                 <p className="text-xs text-muted-foreground">{user.email}</p>
                              </div>
                            </div>
@@ -178,10 +189,10 @@ export default function CreateGroupDialog({
                     <h4 className="text-sm font-medium mb-2">Selected Members</h4>
                     <div className="flex flex-wrap gap-2">
                         {selectedMembers.map(member => (
-                            <Badge key={member.id} variant="secondary" className="flex items-center gap-1.5">
+                            <Badge key={member.id} variant="secondary" className="flex items-center gap-1.5 pr-1">
                                 {member.name}
                                 <button type="button" onClick={() => handleRemoveMember(member.id)} className="rounded-full hover:bg-muted-foreground/20 p-0.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    <X className="h-3 w-3" />
                                 </button>
                             </Badge>
                         ))}
@@ -202,7 +213,9 @@ export default function CreateGroupDialog({
               <DialogClose asChild>
                 <Button variant="ghost">Cancel</Button>
               </DialogClose>
-              <Button type="submit">Create Group</Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Creating..." : "Create Group"}
+              </Button>
             </DialogFooter>
           </form>
         </Form>
