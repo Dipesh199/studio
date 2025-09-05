@@ -23,6 +23,7 @@ import { ScrollArea } from './ui/scroll-area';
 import { useAuth } from '@/contexts/auth-context';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
+import { users as allUsers } from '@/lib/data';
 
 const createGroupSchema = z.object({
   name: z.string().min(1, 'Group name is required.'),
@@ -41,14 +42,14 @@ interface CreateGroupDialogProps {
 export default function CreateGroupDialog({
   open,
   onOpenChange,
-  users,
+  users: initialUsers, // renamed to avoid conflict
   onGroupCreated,
 }: CreateGroupDialogProps) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const otherUsers = users.filter(u => u.id !== currentUser?.uid);
+  const otherUsers = allUsers.filter(u => u.id !== currentUser?.uid);
 
   const form = useForm<CreateGroupFormValues>({
     resolver: zodResolver(createGroupSchema),
@@ -63,11 +64,13 @@ export default function CreateGroupDialog({
 
   const availableUsers = otherUsers
     .filter(u => !selectedMemberIds.includes(u.id))
-    .filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || (u as any).email?.toLowerCase().includes(searchQuery.toLowerCase()));
+    .filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || u.email.toLowerCase().includes(searchQuery.toLowerCase()));
 
   const handleAddMember = (userId: string) => {
     const currentMembers = form.getValues('members');
-    form.setValue('members', [...currentMembers, userId]);
+    if (!currentMembers.includes(userId)) {
+      form.setValue('members', [...currentMembers, userId]);
+    }
   };
 
   const handleRemoveMember = (userId: string) => {
@@ -93,7 +96,7 @@ export default function CreateGroupDialog({
       title: 'Group Created!',
       description: `The group "${data.name}" has been successfully created.`,
     });
-    form.reset();
+    form.reset({ name: '', members: [] });
     setSearchQuery('');
     onOpenChange(false);
   };
@@ -101,7 +104,7 @@ export default function CreateGroupDialog({
   return (
     <Dialog open={open} onOpenChange={(isOpen) => {
         if (!isOpen) {
-            form.reset();
+            form.reset({ name: '', members: [] });
             setSearchQuery('');
         }
         onOpenChange(isOpen);
@@ -148,7 +151,10 @@ export default function CreateGroupDialog({
                                <AvatarImage src={user.avatarUrl} alt={user.name} />
                                <AvatarFallback>{user.name[0]}</AvatarFallback>
                              </Avatar>
-                             <span>{user.name}</span>
+                             <div>
+                                <p className="font-medium">{user.name}</p>
+                                <p className="text-xs text-muted-foreground">{user.email}</p>
+                             </div>
                            </div>
                            <Button type="button" size="sm" variant="outline" onClick={() => handleAddMember(user.id)}>Add</Button>
                         </div>
@@ -185,7 +191,7 @@ export default function CreateGroupDialog({
 
             <DialogFooter>
               <DialogClose asChild>
-                <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+                <Button variant="ghost">Cancel</Button>
               </DialogClose>
               <Button type="submit">Create Group</Button>
             </DialogFooter>

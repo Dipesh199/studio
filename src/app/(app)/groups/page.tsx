@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { groups as initialGroups } from '@/lib/data';
+import { groups as initialGroups, users as allUsers } from '@/lib/data';
 import type { Group } from '@/lib/types';
 import { Users } from 'lucide-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -30,7 +30,7 @@ export default function GroupsPage() {
       <CreateGroupDialog 
         open={isCreateGroupOpen}
         onOpenChange={setCreateGroupOpen}
-        users={users}
+        users={allUsers}
         onGroupCreated={handleGroupCreated}
       />
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
