@@ -11,13 +11,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import AddExpenseDialog from '@/components/add-expense-dialog';
+import SaveExpenseDialog from '@/components/save-expense-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getAllUsers } from '@/lib/users';
 import { getExpensesForGroup } from '@/lib/expenses';
 import type { Group, User, Expense } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
 
 function formatCurrency(amount: number) {
     return new Intl.NumberFormat('en-US', {
@@ -35,7 +38,10 @@ export default function GroupDetailPage() {
     const [allUsers, setAllUsers] = useState<User[]>([]);
     const [groupMembers, setGroupMembers] = useState<User[]>([]);
     const [loadingGroup, setLoadingGroup] = useState(true);
-    const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
+    const [isSaveExpenseOpen, setSaveExpenseOpen] = useState(false);
+    const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
+    const [isDeleteExpenseOpen, setDeleteExpenseOpen] = useState(false);
+    const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
 
     const expensesQuery = useMemo(() => getExpensesForGroup(groupId), [groupId]);
     const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
@@ -70,6 +76,21 @@ export default function GroupDetailPage() {
     const sortedExpenses = useMemo(() => {
         return [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [expenses]);
+    
+    const handleAddExpense = () => {
+        setExpenseToEdit(null);
+        setSaveExpenseOpen(true);
+    };
+
+    const handleEditExpense = (expense: Expense) => {
+        setExpenseToEdit(expense);
+        setSaveExpenseOpen(true);
+    };
+
+    const handleDeleteExpense = (expense: Expense) => {
+        setExpenseToDelete(expense);
+        setDeleteExpenseOpen(true);
+    };
 
     if (loadingGroup || !user) {
         return (
@@ -98,16 +119,24 @@ export default function GroupDetailPage() {
     return (
         <div className="container mx-auto p-4 sm:p-6 lg:p-8">
             <PageHeader title={group?.name || 'Group'}>
-                <Button onClick={() => setAddExpenseOpen(true)}>Add Expense</Button>
+                <Button onClick={handleAddExpense}>Add Expense</Button>
             </PageHeader>
 
             {group && (
-                <AddExpenseDialog
-                    open={isAddExpenseOpen}
-                    onOpenChange={setAddExpenseOpen}
+                <SaveExpenseDialog
+                    open={isSaveExpenseOpen}
+                    onOpenChange={setSaveExpenseOpen}
                     groups={[group]}
                     users={allUsers}
                     currentUserId={user.uid}
+                    expenseToEdit={expenseToEdit}
+                />
+            )}
+            {expenseToDelete && (
+                <DeleteExpenseDialog
+                    expense={expenseToDelete}
+                    open={isDeleteExpenseOpen}
+                    onOpenChange={setDeleteExpenseOpen}
                 />
             )}
 
@@ -141,6 +170,7 @@ export default function GroupDetailPage() {
                                     <TableHead>Description</TableHead>
                                     <TableHead>Paid By</TableHead>
                                     <TableHead className="text-right">Amount</TableHead>
+                                    <TableHead className="w-[50px]"></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -151,11 +181,12 @@ export default function GroupDetailPage() {
                                             <TableCell><Skeleton className="h-4 w-32"/></TableCell>
                                             <TableCell><Skeleton className="h-4 w-20"/></TableCell>
                                             <TableCell className="text-right"><Skeleton className="h-4 w-16 ml-auto"/></TableCell>
+                                            <TableCell><Skeleton className="h-8 w-8"/></TableCell>
                                         </TableRow>
                                      ))
                                 ) : sortedExpenses.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={4} className="h-24 text-center">
+                                        <TableCell colSpan={5} className="h-24 text-center">
                                             No expenses yet. Add one to get started!
                                         </TableCell>
                                     </TableRow>
@@ -183,6 +214,26 @@ export default function GroupDetailPage() {
                                             <TableCell className="text-right font-mono">
                                                 {formatCurrency(expense.amount)}
                                             </TableCell>
+                                            <TableCell>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button variant="ghost" className="h-8 w-8 p-0">
+                                                            <span className="sr-only">Open menu</span>
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
+                                                            <Pencil className="mr-2 h-4 w-4" />
+                                                            <span>Edit</span>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
+                                                            <Trash2 className="mr-2 h-4 w-4" />
+                                                            <span>Delete</span>
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </TableCell>
                                         </TableRow>
                                     );
                                 })}
@@ -194,4 +245,3 @@ export default function GroupDetailPage() {
         </div>
     );
 }
-

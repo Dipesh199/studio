@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { calculateBalances } from '@/lib/balance';
 import type { User, Group, Expense } from '@/lib/types';
-import { CircleDollarSign, Scale } from 'lucide-react';
+import { CircleDollarSign, Scale, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { useAuth } from '@/contexts/auth-context';
-import AddExpenseDialog from '@/components/add-expense-dialog';
+import SaveExpenseDialog from '@/components/save-expense-dialog';
 import { useState, useEffect, useMemo } from 'react';
 import { getAllUsers } from '@/lib/users';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
@@ -19,6 +19,8 @@ import { getExpensesForUser } from '@/lib/expenses';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -29,7 +31,10 @@ function formatCurrency(amount: number) {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
+  const [isSaveExpenseOpen, setSaveExpenseOpen] = useState(false);
+  const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
+  const [isDeleteExpenseOpen, setDeleteExpenseOpen] = useState(false);
+  const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
   const [users, setUsers] = useState<User[]>([]);
 
   const currentUserId = user!.uid;
@@ -49,6 +54,21 @@ export default function DashboardPage() {
     loadUsers();
   }, []);
   
+  const handleEditExpense = (expense: Expense) => {
+    setExpenseToEdit(expense);
+    setSaveExpenseOpen(true);
+  };
+  
+  const handleDeleteExpense = (expense: Expense) => {
+    setExpenseToDelete(expense);
+    setDeleteExpenseOpen(true);
+  };
+  
+  const handleAddExpense = () => {
+    setExpenseToEdit(null);
+    setSaveExpenseOpen(true);
+  };
+
   if (groupsLoading || expensesLoading || !users.length) {
     return (
       <>
@@ -100,16 +120,24 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader title="Dashboard">
-         <Button onClick={() => setAddExpenseOpen(true)}>Add Expense</Button>
+         <Button onClick={handleAddExpense}>Add Expense</Button>
       </PageHeader>
       
-      <AddExpenseDialog
-        open={isAddExpenseOpen}
-        onOpenChange={setAddExpenseOpen}
+      <SaveExpenseDialog
+        open={isSaveExpenseOpen}
+        onOpenChange={setSaveExpenseOpen}
         groups={groups}
         users={users}
         currentUserId={currentUserId}
+        expenseToEdit={expenseToEdit}
       />
+      {expenseToDelete && (
+        <DeleteExpenseDialog
+          expense={expenseToDelete}
+          open={isDeleteExpenseOpen}
+          onOpenChange={setDeleteExpenseOpen}
+        />
+      )}
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <Card className="lg:col-span-1">
@@ -179,6 +207,7 @@ export default function DashboardPage() {
                             <TableHead>Description</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Your Share</TableHead>
+                             <TableHead className="w-[50px]"></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -187,8 +216,10 @@ export default function DashboardPage() {
                             const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
                             const youPaid = expense.paidById === currentUserId;
                             const share = expense.amount / expense.participants.length;
-                            const yourShareAmount = youPaid ? expense.amount - share : -share;
+                            const yourShareAmount = youPaid ? expense.amount - share : (expense.participants.includes(currentUserId) ? -share : 0);
 
+                            if (Math.abs(yourShareAmount) < 0.01) return null;
+                            
                             return (
                             <TableRow key={expense.id}>
                                 <TableCell>
@@ -209,6 +240,26 @@ export default function DashboardPage() {
                                     <span className={`font-medium ${yourShareAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                         {yourShareAmount >= 0 ? '+' : '-'} {formatCurrency(Math.abs(yourShareAmount))}
                                     </span>
+                                </TableCell>
+                                <TableCell>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" className="h-8 w-8 p-0">
+                                                <span className="sr-only">Open menu</span>
+                                                <MoreHorizontal className="h-4 w-4" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
+                                                <Pencil className="mr-2 h-4 w-4" />
+                                                <span>Edit</span>
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
+                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                <span>Delete</span>
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </TableCell>
                             </TableRow>
                             );

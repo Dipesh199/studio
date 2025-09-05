@@ -1,5 +1,5 @@
 
-import { collection, query, where, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, query, where, addDoc, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Expense } from './types';
 
@@ -25,4 +25,20 @@ export async function createExpense(expenseData: Omit<Expense, 'id'>) {
         // Ensure date is a Firestore Timestamp if it's not already
         date: expenseData.date ? Timestamp.fromDate(new Date(expenseData.date)) : serverTimestamp(),
     });
+}
+
+// Update an existing expense
+export async function updateExpense(expenseId: string, expenseData: Partial<Omit<Expense, 'id'>>) {
+    const expenseRef = doc(db, 'expenses', expenseId);
+    await updateDoc(expenseRef, {
+        ...expenseData,
+        // Ensure date is a Firestore Timestamp if it's not already
+        ...(expenseData.date && { date: Timestamp.fromDate(new Date(expenseData.date)) }),
+    });
+}
+
+// Delete an expense
+export async function deleteExpense(expenseId: string) {
+    const expenseRef = doc(db, 'expenses', expenseId);
+    await deleteDoc(expenseRef);
 }

@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import AddExpenseDialog from '@/components/add-expense-dialog';
+import SaveExpenseDialog from '@/components/save-expense-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getAllUsers } from '@/lib/users';
@@ -22,6 +22,9 @@ import SettleUpDialog from '@/components/settle-up-dialog';
 import { Badge } from '@/components/ui/badge';
 import { getGroupsForUser } from '@/lib/groups';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
 
 
 function formatCurrency(amount: number) {
@@ -39,7 +42,10 @@ export default function PersonDetailPage() {
     const [allUsers, setAllUsers] = useState<User[]>([]);
     const [person, setPerson] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-    const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
+    const [isSaveExpenseOpen, setSaveExpenseOpen] = useState(false);
+    const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
+    const [isDeleteExpenseOpen, setDeleteExpenseOpen] = useState(false);
+    const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
 
     const expensesQuery = useMemo(() => currentUser ? getExpensesForUser(currentUser.uid) : null, [currentUser]);
     const { data: allExpenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
@@ -72,6 +78,21 @@ export default function PersonDetailPage() {
         return balances.find(b => b.userId === personId);
     }, [balances, personId]);
 
+    const handleAddExpense = () => {
+        setExpenseToEdit(null);
+        setSaveExpenseOpen(true);
+    };
+
+    const handleEditExpense = (expense: Expense) => {
+        setExpenseToEdit(expense);
+        setSaveExpenseOpen(true);
+    };
+
+    const handleDeleteExpense = (expense: Expense) => {
+        setExpenseToDelete(expense);
+        setDeleteExpenseOpen(true);
+    };
+
 
     if (loading || expensesLoading || groupsLoading || !currentUser || !person) {
         return (
@@ -101,7 +122,7 @@ export default function PersonDetailPage() {
         <div className="container mx-auto p-4 sm:p-6 lg:p-8">
             <PageHeader title={`History with ${person.name}`}>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => setAddExpenseOpen(true)}>Add Expense</Button>
+                    <Button variant="outline" onClick={handleAddExpense}>Add Expense</Button>
                     {balanceWithPerson && (
                          <SettleUpDialog 
                             currentUser={allUsers.find(u => u.id === currentUser.uid)!}
@@ -113,13 +134,22 @@ export default function PersonDetailPage() {
                 </div>
             </PageHeader>
             
-            <AddExpenseDialog
-                open={isAddExpenseOpen}
-                onOpenChange={setAddExpenseOpen}
+            <SaveExpenseDialog
+                open={isSaveExpenseOpen}
+                onOpenChange={setSaveExpenseOpen}
                 groups={groups}
                 users={allUsers}
                 currentUserId={currentUser.uid}
+                expenseToEdit={expenseToEdit}
             />
+
+            {expenseToDelete && (
+                <DeleteExpenseDialog
+                    expense={expenseToDelete}
+                    open={isDeleteExpenseOpen}
+                    onOpenChange={setDeleteExpenseOpen}
+                />
+            )}
 
 
             <div className="grid gap-8 md:grid-cols-3">
@@ -169,6 +199,7 @@ export default function PersonDetailPage() {
                                         <TableHead>Paid By</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead className="text-right">Amount</TableHead>
+                                        <TableHead className="w-[50px]"></TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -199,6 +230,26 @@ export default function PersonDetailPage() {
                                                 </TableCell>
                                                 <TableCell>{new Date(expense.date).toLocaleDateString()}</TableCell>
                                                 <TableCell className="text-right font-mono">{formatCurrency(expense.amount)}</TableCell>
+                                                <TableCell>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button variant="ghost" className="h-8 w-8 p-0">
+                                                                <span className="sr-only">Open menu</span>
+                                                                <MoreHorizontal className="h-4 w-4" />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
+                                                                <Pencil className="mr-2 h-4 w-4" />
+                                                                <span>Edit</span>
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
+                                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                                <span>Delete</span>
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </TableCell>
                                             </TableRow>
                                         );
                                     })}
@@ -211,4 +262,3 @@ export default function PersonDetailPage() {
         </div>
     );
 }
-
