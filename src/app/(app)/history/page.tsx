@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent } from '@/components/ui/card';
@@ -33,8 +33,11 @@ export default function HistoryPage() {
   const { user } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
 
-  const { data: groups, loading: groupsLoading } = useFirestoreQuery(user ? getGroupsForUser(user.uid) : null);
-  const { data: expenses, loading: expensesLoading } = useFirestoreQuery(user ? getExpensesForUser(user.uid) : null);
+  const groupsQuery = useMemo(() => (user ? getGroupsForUser(user.uid) : null), [user]);
+  const expensesQuery = useMemo(() => (user ? getExpensesForUser(user.uid) : null), [user]);
+  
+  const { data: groups, loading: groupsLoading } = useFirestoreQuery(groupsQuery);
+  const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
 
   useEffect(() => {
     const fetchUsers = async () => {

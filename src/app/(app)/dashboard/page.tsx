@@ -11,7 +11,7 @@ import { CircleDollarSign, Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import AddExpenseDialog from '@/components/add-expense-dialog';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { getAllUsers } from '@/lib/users';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getGroupsForUser } from '@/lib/groups';
@@ -33,8 +33,11 @@ export default function DashboardPage() {
   const currentUserId = user!.uid;
   const currentUser = { id: user!.uid, name: user!.displayName || 'Anonymous', avatarUrl: user!.photoURL || '', email: user!.email || '' } as User;
   
-  const { data: groups, loading: groupsLoading } = useFirestoreQuery(getGroupsForUser(currentUserId));
-  const { data: expenses, loading: expensesLoading } = useFirestoreQuery(getExpensesForUser(currentUserId));
+  const groupsQuery = useMemo(() => getGroupsForUser(currentUserId), [currentUserId]);
+  const expensesQuery = useMemo(() => getExpensesForUser(currentUserId), [currentUserId]);
+
+  const { data: groups, loading: groupsLoading } = useFirestoreQuery(groupsQuery);
+  const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
   
   useEffect(() => {
     async function loadUsers() {

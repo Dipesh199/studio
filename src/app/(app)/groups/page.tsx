@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -21,9 +21,8 @@ export default function GroupsPage() {
   const [allUsers, setAllUsers] = useState<User[]>([]);
   const [isCreateGroupOpen, setCreateGroupOpen] = useState(false);
   
-  const { data: groups, loading: groupsLoading } = useFirestoreQuery(
-    user ? getGroupsForUser(user.uid) : null
-  );
+  const groupsQuery = useMemo(() => (user ? getGroupsForUser(user.uid) : null), [user]);
+  const { data: groups, loading: groupsLoading } = useFirestoreQuery(groupsQuery);
 
   useEffect(() => {
     async function loadUsers() {
