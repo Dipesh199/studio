@@ -1,18 +1,37 @@
+
+'use client';
+
+import { useState } from 'react';
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { groups, users } from '@/lib/data';
+import { groups as initialGroups, users } from '@/lib/data';
+import type { Group } from '@/lib/types';
 import { Users } from 'lucide-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import CreateGroupDialog from '@/components/create-group-dialog';
 
 export default function GroupsPage() {
+  const [groups, setGroups] = useState<Group[]>(initialGroups);
+  const [isCreateGroupOpen, setCreateGroupOpen] = useState(false);
+
+  const handleGroupCreated = (newGroup: Group) => {
+    setGroups(prevGroups => [...prevGroups, newGroup]);
+  };
+  
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8">
       <PageHeader title="Groups">
         <SidebarTrigger className="hidden md:flex" />
-        <Button>Create Group</Button>
+        <Button onClick={() => setCreateGroupOpen(true)}>Create Group</Button>
       </PageHeader>
+      <CreateGroupDialog 
+        open={isCreateGroupOpen}
+        onOpenChange={setCreateGroupOpen}
+        users={users}
+        onGroupCreated={handleGroupCreated}
+      />
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {groups.map((group) => {
           const groupMembers = group.members.map(memberId => users.find(u => u.id === memberId)).filter(Boolean) as (typeof users[0])[];

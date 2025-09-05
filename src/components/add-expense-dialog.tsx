@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -24,11 +25,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -37,30 +36,42 @@ import {
 import type { User, Group } from '@/lib/types';
 import { getExpenseSuggestion } from '@/lib/actions';
 import { Wand2 } from 'lucide-react';
+import { Separator } from './ui/separator';
 
 const expenseSchema = z.object({
   description: z.string().min(1, 'Description is required.'),
   amount: z.coerce.number().min(0.01, 'Amount must be greater than 0.'),
-  groupId: z.string().min(1, 'Please select a group.'),
+  groupId: z.string(), // Can be empty for personal expenses
   paidById: z.string().min(1, 'Please select who paid.'),
+  personalExpenseUserId: z.string().optional(), // For personal expenses
+}).refine(data => {
+    if (data.groupId === 'personal' && !data.personalExpenseUserId) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Please select a person for the personal expense.",
+    path: ["personalExpenseUserId"],
 });
+
 
 type ExpenseFormValues = z.infer<typeof expenseSchema>;
 
 interface AddExpenseDialogProps {
-  trigger: React.ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   groups: Group[];
   users: User[];
   currentUserId: string;
 }
 
 export default function AddExpenseDialog({
-  trigger,
+  open,
+  onOpenChange,
   groups,
   users,
   currentUserId,
 }: AddExpenseDialogProps) {
-  const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const [isSuggesting, setIsSuggesting] = useState(false);
 
@@ -71,8 +82,25 @@ export default function AddExpenseDialog({
       amount: 0,
       groupId: '',
       paidById: currentUserId,
+      personalExpenseUserId: '',
     },
   });
+
+  const selectedGroupId = form.watch('groupId');
+
+  const availablePayers = useMemo(() => {
+    if (selectedGroupId === 'personal') {
+      const personalExpenseUserId = form.watch('personalExpenseUserId');
+      const selectedUser = users.find(u => u.id === personalExpenseUserId);
+      const currentUser = users.find(u => u.id === currentUserId);
+      return [currentUser, selectedUser].filter(Boolean) as User[];
+    }
+    const group = groups.find(g => g.id === selectedGroupId);
+    if (!group) return users;
+    return users.filter(u => group.members.includes(u.id));
+  }, [selectedGroupId, groups, users, currentUserId, form.watch('personalExpenseUserId')]);
+  
+  const otherUsers = users.filter(u => u.id !== currentUserId);
 
   const handleSuggestion = async () => {
     const description = form.getValues('description');
@@ -91,7 +119,7 @@ export default function AddExpenseDialog({
         form.setValue('amount', suggestion.amount, { shouldValidate: true });
         toast({
           title: 'Suggestion applied!',
-          description: `We've set the amount to $${suggestion.amount}.`,
+          description: `We\'ve set the amount to $${suggestion.amount}.`,
         });
       } else {
         toast({
@@ -114,23 +142,28 @@ export default function AddExpenseDialog({
 
   const onSubmit = (data: ExpenseFormValues) => {
     // In a real app, you would add this expense to your state/database
-    console.log(data);
+    console.log('Expense data:', data);
     toast({
       title: 'Expense Added!',
       description: `${data.description} for $${data.amount} has been recorded.`,
     });
-    form.reset();
-    setOpen(false);
+    form.reset({
+        description: '',
+        amount: 0,
+        groupId: '',
+        paidById: currentUserId,
+        personalExpenseUserId: '',
+    });
+    onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Add Expense</DialogTitle>
           <DialogDescription>
-            Enter the details of the expense. Click save when you're done.
+            Enter the details of the expense. Select a group or a person for a personal expense.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -178,21 +211,23 @@ export default function AddExpenseDialog({
                 )}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
+
+            <div className="space-y-2">
                 <FormField
                   control={form.control}
                   name="groupId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Group</FormLabel>
+                      <FormLabel>Share with</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select a group" />
+                            <SelectValue placeholder="Select a group or person" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
+                          <SelectItem value="personal">Personal Expense</SelectItem>
+                          <Separator />
                           {groups.map((group) => (
                             <SelectItem key={group.id} value={group.id}>
                               {group.name}
@@ -205,21 +240,23 @@ export default function AddExpenseDialog({
                   )}
                 />
               </div>
-              <div className="space-y-2">
+
+            {selectedGroupId === 'personal' && (
+               <div className="space-y-2">
                 <FormField
                   control={form.control}
-                  name="paidById"
+                  name="personalExpenseUserId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Paid By</FormLabel>
+                      <FormLabel>Person</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select who paid" />
+                            <SelectValue placeholder="Select a person" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {users.map((user) => (
+                          {otherUsers.map((user) => (
                             <SelectItem key={user.id} value={user.id}>
                               {user.name}
                             </SelectItem>
@@ -231,10 +268,38 @@ export default function AddExpenseDialog({
                   )}
                 />
               </div>
+            )}
+            
+            <div className="space-y-2">
+              <FormField
+                control={form.control}
+                name="paidById"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Paid By</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select who paid" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {availablePayers.map((user) => (
+                          <SelectItem key={user.id} value={user.id}>
+                            {user.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
+            
             <DialogFooter>
                <DialogClose asChild>
-                <Button variant="ghost">Cancel</Button>
+                <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
               </DialogClose>
               <Button type="submit">Save Expense</Button>
             </DialogFooter>

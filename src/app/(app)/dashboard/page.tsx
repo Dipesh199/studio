@@ -12,6 +12,7 @@ import { CircleDollarSign, Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import AddExpenseDialog from '@/components/add-expense-dialog';
+import { useState } from 'react';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -22,6 +23,7 @@ function formatCurrency(amount: number) {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
   const currentUserId = user ? user.uid : getCurrentUserId();
   const currentUser = users.find((u) => u.id === currentUserId) as User; // This will need to be replaced with a dynamic user lookup
   
@@ -34,18 +36,23 @@ export default function DashboardPage() {
   const recentExpenses = [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
   const filteredGroups = groups.filter(group => group.members.includes(currentUserId));
-  const groupUsers = users.filter(u => filteredGroups.flatMap(g => g.members).includes(u.id));
+  
+  // All users except the current one are available for personal expenses
+  const otherUsers = users.filter(u => u.id !== currentUserId);
 
   return (
     <>
       <PageHeader title="Dashboard">
-        <AddExpenseDialog
-            trigger={<Button>Add Expense</Button>}
-            groups={filteredGroups}
-            users={groupUsers}
-            currentUserId={currentUserId}
-          />
+         <Button onClick={() => setAddExpenseOpen(true)}>Add Expense</Button>
       </PageHeader>
+      
+      <AddExpenseDialog
+        open={isAddExpenseOpen}
+        onOpenChange={setAddExpenseOpen}
+        groups={filteredGroups}
+        users={users}
+        currentUserId={currentUserId}
+      />
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <Card className="lg:col-span-1">
@@ -121,7 +128,7 @@ export default function DashboardPage() {
                       <div>
                         <p className="font-medium">{expense.description}</p>
                         <p className="text-sm text-muted-foreground">
-                          {payer?.name} paid for {group?.name}
+                          {payer?.name} paid for {group?.name || 'a personal expense'}
                         </p>
                       </div>
                     </div>
