@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useState, useTransition, type ReactElement, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -27,8 +28,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { getExpenseSuggestion } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
-import { users, groups } from '@/lib/data';
+import { users, groups, getCurrentUserId } from '@/lib/data';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { useAuth } from '@/contexts/auth-context';
 
 const expenseSchema = z.object({
   description: z.string().min(3, 'Description must be at least 3 characters.'),
@@ -52,6 +54,8 @@ export default function AddExpenseDialog({ trigger }: { trigger: ReactElement })
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const [isSuggestionLoading, startSuggestionTransition] = useTransition();
+  const { user } = useAuth();
+  const currentUserId = user ? user.uid : getCurrentUserId();
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
@@ -59,9 +63,13 @@ export default function AddExpenseDialog({ trigger }: { trigger: ReactElement })
       description: '',
       amount: 0,
       groupId: '',
-      paidById: 'user-1',
+      paidById: currentUserId,
     },
   });
+
+  useEffect(() => {
+    form.setValue('paidById', currentUserId);
+  },[currentUserId, form])
 
   const description = form.watch('description');
   const debouncedDescription = useDebounce(description, 500);
@@ -168,7 +176,7 @@ export default function AddExpenseDialog({ trigger }: { trigger: ReactElement })
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select who paid" />
-                          </SelectTrigger>
+                          </Trigger>
                         </FormControl>
                         <SelectContent>
                           {users.map(user => <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>)}
@@ -190,6 +198,3 @@ export default function AddExpenseDialog({ trigger }: { trigger: ReactElement })
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
-  );
-}

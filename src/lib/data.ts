@@ -70,3 +70,6 @@ export const expenses: Expense[] = [
     date: '2024-08-05T11:00:00Z',
   },
 ];
+
+// In a real app, this would be your Firebase user ID
+export const getCurrentUserId = () => 'user-1';

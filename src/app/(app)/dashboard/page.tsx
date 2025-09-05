@@ -1,14 +1,18 @@
+
+'use client'
+
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import AddExpenseDialog from '@/components/add-expense-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { users, groups, expenses } from '@/lib/data';
+import { users, groups, expenses, getCurrentUserId } from '@/lib/data';
 import { calculateBalances } from '@/lib/balance';
 import type { User } from '@/lib/types';
 import { CircleDollarSign, Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { useAuth } from '@/contexts/auth-context';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -18,8 +22,11 @@ function formatCurrency(amount: number) {
 }
 
 export default function DashboardPage() {
-  const currentUser = users.find((u) => u.id === 'user-1') as User;
-  const allBalances = calculateBalances('user-1', expenses, users);
+  const { user } = useAuth();
+  const currentUserId = user ? user.uid : getCurrentUserId();
+  const currentUser = users.find((u) => u.id === currentUserId) as User; // This will need to be replaced with a dynamic user lookup
+  
+  const allBalances = calculateBalances(currentUserId, expenses, users);
   
   const totalOwedToYou = allBalances.reduce((acc, b) => (b.type === 'owesYou' ? acc + b.amount : acc), 0);
   const totalYouOwe = allBalances.reduce((acc, b) => (b.type === 'youOwe' ? acc + b.amount : acc), 0);
@@ -28,9 +35,8 @@ export default function DashboardPage() {
   const recentExpenses = [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
   return (
-    <div className="container mx-auto p-4 sm:p-6 lg:p-8">
+    <>
       <PageHeader title="Dashboard">
-        <SidebarTrigger className="hidden md:flex" />
         <AddExpenseDialog trigger={<Button>Add Expense</Button>} />
       </PageHeader>
 
@@ -62,6 +68,9 @@ export default function DashboardPage() {
                         {allBalances.map(balance => {
                             const otherUser = users.find(u => u.id === balance.userId);
                             if (!otherUser) return null;
+                            // This would be the current user from auth
+                            const currentUserForDialog = users.find(u => u.id === currentUserId) as User;
+                            if (!currentUserForDialog) return null;
                             return (
                                 <li key={balance.userId} className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
@@ -74,7 +83,7 @@ export default function DashboardPage() {
                                         </div>
                                     </div>
                                     <SettleUpDialog 
-                                        currentUser={currentUser}
+                                        currentUser={currentUserForDialog}
                                         otherUser={otherUser}
                                         amount={balance.amount}
                                         type={balance.type}
@@ -120,6 +129,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </>
   );
 }

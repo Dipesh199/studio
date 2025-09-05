@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Home, Users, History, CircleDollarSign, LogOut } from 'lucide-react';
+import { Home, Users, History, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import {
   SidebarHeader,
@@ -14,18 +14,20 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Logo } from '@/components/icons';
-import { users } from '@/lib/data';
-
-const currentUser = users.find(u => u.id === 'user-1');
+import { useAuth } from '@/contexts/auth-context';
+import { Button } from './ui/button';
 
 export default function AppSidebar() {
   const pathname = usePathname();
+  const { user, signOut, loading } = useAuth();
 
   const menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: Home },
     { href: '/groups', label: 'Groups', icon: Users },
     { href: '/history', label: 'History', icon: History },
   ];
+
+  if(loading) return null;
 
   return (
     <>
@@ -55,20 +57,28 @@ export default function AppSidebar() {
       </SidebarContent>
       <SidebarFooter>
         <Separator className="my-2" />
-        <div className="flex items-center gap-3 p-2">
-          <Avatar className="size-9">
-            {currentUser && <AvatarImage src={currentUser.avatarUrl} alt={currentUser.name} />}
-            <AvatarFallback>{currentUser?.name.charAt(0)}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1 overflow-hidden">
-            <p className="truncate text-sm font-medium text-sidebar-foreground">
-              {currentUser?.name}
-            </p>
-          </div>
-          <button className="text-sidebar-foreground/70 hover:text-sidebar-foreground">
-            <LogOut className="size-5" />
-          </button>
-        </div>
+        {user ? (
+             <div className="flex items-center gap-3 p-2">
+                <Avatar className="size-9">
+                    {user.photoURL && <AvatarImage src={user.photoURL} alt={user.displayName || 'User'} />}
+                    <AvatarFallback>{user.displayName?.charAt(0) || 'U'}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1 overflow-hidden">
+                    <p className="truncate text-sm font-medium text-sidebar-foreground">
+                    {user.displayName}
+                    </p>
+                </div>
+                <button onClick={signOut} className="text-sidebar-foreground/70 hover:text-sidebar-foreground">
+                    <LogOut className="size-5" />
+                </button>
+            </div>
+        ) : (
+            <div className="p-2">
+                <Button asChild className="w-full">
+                    <Link href="/login">Log In</Link>
+                </Button>
+            </div>
+        )}
       </SidebarFooter>
     </>
   );
