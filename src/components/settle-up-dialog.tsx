@@ -50,6 +50,7 @@ export default function SettleUpDialog({ currentUser, otherUser, amount, type }:
       groupId: 'personal', // Settlements are always personal
       participants: [payer.id, payee.id],
       date: new Date().toISOString(),
+      status: 'accepted', // Settlements are auto-accepted
     };
 
     try {

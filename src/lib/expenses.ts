@@ -29,11 +29,8 @@ export async function createExpense(expenseData: Omit<Expense, 'id'>) {
 }
 
 // Update an existing expense
-export async function updateExpense(expenseId: string, expenseData: Partial<Omit<Expense, 'id'>>) {
+export async function updateExpense(expenseId: string, expenseData: Partial<Omit<Expense, 'id' | 'date'>>) {
     const expenseRef = doc(db, 'expenses', expenseId);
-    
-    // The date from Firestore is already a Timestamp object. We don't need to convert it again.
-    // The payload will contain the correct date format.
     await updateDoc(expenseRef, expenseData);
 }
 
@@ -41,4 +38,22 @@ export async function updateExpense(expenseId: string, expenseData: Partial<Omit
 export async function deleteExpense(expenseId: string) {
     const expenseRef = doc(db, 'expenses', expenseId);
     await deleteDoc(expenseRef);
+}
+
+// Approve an expense
+export async function approveExpense(expenseId: string, userId: string) {
+    const expenseRef = doc(db, 'expenses', expenseId);
+    await updateDoc(expenseRef, {
+        status: 'accepted',
+        approvedById: userId,
+    });
+}
+
+// Reject an expense
+export async function rejectExpense(expenseId: string, userId: string) {
+    const expenseRef = doc(db, 'expenses', expenseId);
+    await updateDoc(expenseRef, {
+        status: 'rejected',
+        approvedById: userId, // Record who rejected it
+    });
 }

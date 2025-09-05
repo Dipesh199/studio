@@ -46,6 +46,21 @@ function formatDate(date: string | Date | Timestamp): string {
     return date.toDate().toLocaleDateString();
 }
 
+function StatusBadge({ status }: { status: Expense['status'] }) {
+    switch (status) {
+        case 'pending':
+            return <Badge variant="outline" className="border-yellow-500 text-yellow-600">Pending</Badge>;
+        case 'rejected':
+            return <Badge variant="destructive">Rejected</Badge>;
+        // We only show accepted expenses on this page, so no need for this case.
+        // case 'accepted':
+        //     return <Badge variant="outline" className="border-green-500 text-green-600">Accepted</Badge>;
+        default:
+            return null;
+    }
+}
+
+
 export default function PersonDetailPage() {
     const { user: currentUser } = useAuth();
     const params = useParams();
@@ -78,7 +93,7 @@ export default function PersonDetailPage() {
     }, [personId]);
 
     const relevantExpenses = useMemo(() => {
-        return allExpenses.filter(expense => expense.participants.includes(personId)).sort((a,b) => {
+        return allExpenses.filter(expense => expense.participants.includes(personId) && expense.status !== 'rejected').sort((a,b) => {
             const dateA = a.date instanceof Date ? a.date.getTime() : (typeof a.date === 'string' ? new Date(a.date).getTime() : a.date.toMillis());
             const dateB = b.date instanceof Date ? b.date.getTime() : (typeof b.date === 'string' ? new Date(b.date).getTime() : b.date.toMillis());
             return dateB - dateA;
@@ -224,6 +239,8 @@ export default function PersonDetailPage() {
                                         const payer = allUsers.find((u) => u.id === expense.paidById);
                                         const isPersonal = expense.groupId === 'personal';
                                         const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
+                                        const canEdit = expense.status === 'pending' && expense.paidById === currentUser.uid;
+                                        const canDelete = expense.paidById === currentUser.uid;
                                         
                                         return (
                                             <TableRow key={expense.id}>
@@ -235,6 +252,7 @@ export default function PersonDetailPage() {
                                                         ) : (
                                                             <Badge variant="secondary">Personal</Badge>
                                                         )}
+                                                         {expense.status !== 'accepted' && <StatusBadge status={expense.status} />}
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
@@ -248,24 +266,30 @@ export default function PersonDetailPage() {
                                                 <TableCell>{formatDate(expense.date)}</TableCell>
                                                 <TableCell className="text-right font-mono">{formatCurrency(expense.amount)}</TableCell>
                                                 <TableCell>
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" className="h-8 w-8 p-0">
-                                                                <span className="sr-only">Open menu</span>
-                                                                <MoreHorizontal className="h-4 w-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
-                                                                <Pencil className="mr-2 h-4 w-4" />
-                                                                <span>Edit</span>
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
-                                                                <Trash2 className="mr-2 h-4 w-4" />
-                                                                <span>Delete</span>
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
+                                                    {(canEdit || canDelete) && (
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                                                    <span className="sr-only">Open menu</span>
+                                                                    <MoreHorizontal className="h-4 w-4" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                {canEdit && (
+                                                                    <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
+                                                                        <Pencil className="mr-2 h-4 w-4" />
+                                                                        <span>Edit</span>
+                                                                    </DropdownMenuItem>
+                                                                )}
+                                                                {canDelete && (
+                                                                    <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
+                                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                                        <span>Delete</span>
+                                                                    </DropdownMenuItem>
+                                                                )}
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    )}
                                                 </TableCell>
                                             </TableRow>
                                         );

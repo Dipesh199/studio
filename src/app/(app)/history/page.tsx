@@ -26,7 +26,7 @@ import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import SaveExpenseDialog from '@/components/save-expense-dialog';
 import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
 import type { Timestamp } from 'firebase/firestore';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -44,6 +44,19 @@ function formatDate(date: string | Date | Timestamp): string {
     }
     // It's a Firestore Timestamp
     return date.toDate().toLocaleDateString();
+}
+
+function StatusBadge({ status }: { status: Expense['status'] }) {
+    switch (status) {
+        case 'pending':
+            return <Badge variant="outline" className="border-yellow-500 text-yellow-600">Pending</Badge>;
+        case 'rejected':
+            return <Badge variant="destructive">Rejected</Badge>;
+        case 'accepted':
+            return <Badge variant="outline" className="border-green-500 text-green-600">Accepted</Badge>;
+        default:
+            return null;
+    }
 }
 
 export default function HistoryPage() {
@@ -143,17 +156,22 @@ export default function HistoryPage() {
                 <TableHead>Group</TableHead>
                 <TableHead>Paid By</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
+                <TableHead>Status</TableHead>
+                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sortedExpenses.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     No expenses yet. Add one from the dashboard!
                   </TableCell>
                 </TableRow>
               ) : sortedExpenses.map((expense) => {
                 const payer = users.find((u) => u.id === expense.paidById);
+                const canEdit = expense.status === 'pending' && expense.paidById === user?.uid;
+                const canDelete = expense.paidById === user?.uid;
+
                 return (
                   <TableRow key={expense.id}>
                     <TableCell>{formatDate(expense.date)}</TableCell>
@@ -176,6 +194,35 @@ export default function HistoryPage() {
                     </TableCell>
                     <TableCell className="text-right font-mono">
                       {formatCurrency(expense.amount)}
+                    </TableCell>
+                     <TableCell>
+                        <StatusBadge status={expense.status} />
+                     </TableCell>
+                     <TableCell>
+                        {(canEdit || canDelete) && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <button className="flex items-center justify-center h-8 w-8 p-0 rounded-md hover:bg-muted">
+                                        <span className="sr-only">Open menu</span>
+                                        <MoreHorizontal className="h-4 w-4" />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    {canEdit && (
+                                        <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
+                                            <Pencil className="mr-2 h-4 w-4" />
+                                            <span>Edit</span>
+                                        </DropdownMenuItem>
+                                    )}
+                                    {canDelete && (
+                                        <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            <span>Delete</span>
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
                     </TableCell>
                   </TableRow>
                 );

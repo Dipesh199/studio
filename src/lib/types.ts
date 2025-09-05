@@ -23,4 +23,7 @@ export type Expense = {
   groupId: string; // 'personal' for personal expenses
   participants: string[]; // for personal expenses or group expense members at the time of creation
   date: string | Timestamp; // ISO string for new dates, Timestamp from Firestore
+  status: 'pending' | 'accepted' | 'rejected';
+  // ID of the user who approved the expense (the one who didn't create it)
+  approvedById?: string;
 };
