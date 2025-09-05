@@ -1,18 +1,7 @@
 
 import type { Group, Expense } from '@/lib/types';
 
-export const groups: Group[] = [
-  {
-    id: 'group-1',
-    name: 'Road Trip',
-    members: ['user-1', 'user-2', 'user-3'],
-  },
-  {
-    id: 'group-2',
-    name: 'Apartment',
-    members: ['user-1', 'user-4'],
-  },
-];
+export const groups: Group[] = [];
 
 export const expenses: Expense[] = [
   {
