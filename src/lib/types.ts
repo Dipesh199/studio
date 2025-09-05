@@ -24,18 +24,8 @@ export type Expense = {
   groupId: string; // 'personal' for personal expenses
   participants: string[]; // for personal expenses or group expense members at the time of creation
   date: string | Timestamp; // ISO string for new dates, Timestamp from Firestore
-  status: 'pending' | 'accepted' | 'rejected';
-  // ID of the user who approved the expense (the one who didn't create it)
-  approvedById?: string;
+  status: 'accepted' | 'rejected';
 };
-
-export type ExpenseInviteData = {
-    expenseId: string;
-    fromUserName: string;
-    fromUserAvatar: string;
-    expenseDescription: string;
-    amount: number;
-}
 
 export type ContactInviteData = {
     fromUserId: string;
@@ -47,8 +37,8 @@ export type ContactInviteData = {
 export type Notification = {
     id: string;
     userId: string; // The user who should receive the notification
-    type: 'expense_invite' | 'contact_invite' | 'generic'; // Add other types as needed
-    data: ExpenseInviteData | ContactInviteData | { [key: string]: any };
+    type: 'contact_invite' | 'generic'; // Add other types as needed
+    data: ContactInviteData | { [key: string]: any };
     read: boolean;
     createdAt: string | Timestamp | Date;
 }

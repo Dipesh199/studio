@@ -26,27 +26,7 @@ export async function createExpense(expenseData: Omit<Expense, 'id'>, currentUse
         ...expenseData,
         date: Timestamp.fromDate(new Date(expenseData.date as string)),
     };
-    const docRef = await addDoc(expensesCollection, dataToSave);
-
-    // If it's a pending personal expense, create a notification
-    if (expenseData.status === 'pending' && expenseData.groupId === 'personal') {
-        const otherUserId = expenseData.participants.find(p => p !== currentUser.id);
-        if(otherUserId) {
-            await createNotification({
-                userId: otherUserId,
-                type: 'expense_invite',
-                data: {
-                    expenseId: docRef.id,
-                    fromUserName: currentUser.name,
-                    fromUserAvatar: currentUser.avatarUrl,
-                    expenseDescription: expenseData.description,
-                    amount: expenseData.amount / expenseData.participants.length,
-                },
-                read: false,
-                createdAt: new Date(),
-            });
-        }
-    }
+    await addDoc(expensesCollection, dataToSave);
 }
 
 // Update an existing expense
@@ -66,7 +46,6 @@ export async function approveExpense(expenseId: string, userId: string) {
     const expenseRef = doc(db, 'expenses', expenseId);
     await updateDoc(expenseRef, {
         status: 'accepted',
-        approvedById: userId,
     });
 }
 
@@ -75,6 +54,5 @@ export async function rejectExpense(expenseId: string, userId: string) {
     const expenseRef = doc(db, 'expenses', expenseId);
     await updateDoc(expenseRef, {
         status: 'rejected',
-        approvedById: userId, // Record who rejected it
     });
 }

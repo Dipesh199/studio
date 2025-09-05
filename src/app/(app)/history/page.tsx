@@ -48,8 +48,6 @@ function formatDate(date: string | Date | Timestamp): string {
 
 function StatusBadge({ status }: { status: Expense['status'] }) {
     switch (status) {
-        case 'pending':
-            return <Badge variant="outline" className="border-yellow-500 text-yellow-600">Pending</Badge>;
         case 'rejected':
             return <Badge variant="destructive">Rejected</Badge>;
         case 'accepted':
@@ -169,7 +167,6 @@ export default function HistoryPage() {
                 </TableRow>
               ) : sortedExpenses.map((expense) => {
                 const payer = users.find((u) => u.id === expense.paidById);
-                const canEdit = expense.status === 'pending' && expense.paidById === user?.uid;
                 const canDelete = expense.paidById === user?.uid;
 
                 return (
@@ -199,7 +196,7 @@ export default function HistoryPage() {
                         <StatusBadge status={expense.status} />
                      </TableCell>
                      <TableCell>
-                        {(canEdit || canDelete) && (
+                        {canDelete && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <button className="flex items-center justify-center h-8 w-8 p-0 rounded-md hover:bg-muted">
@@ -208,18 +205,14 @@ export default function HistoryPage() {
                                     </button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    {canEdit && (
-                                        <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
-                                            <Pencil className="mr-2 h-4 w-4" />
-                                            <span>Edit</span>
-                                        </DropdownMenuItem>
-                                    )}
-                                    {canDelete && (
-                                        <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
-                                            <Trash2 className="mr-2 h-4 w-4" />
-                                            <span>Delete</span>
-                                        </DropdownMenuItem>
-                                    )}
+                                    <DropdownMenuItem onClick={() => handleEditExpense(expense)} disabled>
+                                        <Pencil className="mr-2 h-4 w-4" />
+                                        <span>Edit</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleDeleteExpense(expense)} className="text-red-600">
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        <span>Delete</span>
+                                    </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         )}

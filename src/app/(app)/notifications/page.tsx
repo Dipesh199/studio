@@ -10,9 +10,8 @@ import { getNotificationsForUser, markNotificationAsRead } from '@/lib/notificat
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { Notification, ExpenseInviteData, ContactInviteData } from '@/lib/types';
+import type { Notification, ContactInviteData } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { approveExpense, rejectExpense } from '@/lib/expenses';
 import { useToast } from '@/hooks/use-toast';
 import { BellOff, Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -46,24 +45,6 @@ function NotificationRow({ notification }: { notification: Notification }) {
     const [actionTaken, setActionTaken] = useState<'accepted' | 'declined' | null>(null);
     const [isActioning, setIsActioning] = useState(false);
     const currentUserId = user!.uid;
-
-    const handleExpenseAction = async (action: 'approve' | 'reject') => {
-        const data = notification.data as ExpenseInviteData;
-        setIsActioning(true);
-        try {
-            if (action === 'approve') {
-                await approveExpense(data.expenseId, currentUserId);
-            } else {
-                await rejectExpense(data.expenseId, currentUserId);
-            }
-            await markNotificationAsRead(notification.id);
-            toast({ title: `Expense ${action === 'approve' ? 'Approved' : 'Rejected'}` });
-        } catch (error) {
-            toast({ title: 'Error', description: `Failed to ${action} expense.`, variant: 'destructive' });
-        } finally {
-            setIsActioning(false);
-        }
-    };
 
     const handleContactAction = async (action: 'accept' | 'decline') => {
         const data = notification.data as ContactInviteData;
@@ -115,11 +96,6 @@ function NotificationRow({ notification }: { notification: Notification }) {
                 {notification.type === 'contact_invite' && (
                     <p>Wants to connect with you.</p>
                 )}
-                {notification.type === 'expense_invite' && (
-                    <p>
-                        Invited you to an expense: <span className="font-medium">"{(data as ExpenseInviteData).expenseDescription}"</span> for <span className="font-semibold">{formatCurrency((data as ExpenseInviteData).amount)}</span>
-                    </p>
-                )}
             </TableCell>
              <TableCell className="text-muted-foreground">
                 {formatDate(notification.createdAt)}
@@ -132,16 +108,6 @@ function NotificationRow({ notification }: { notification: Notification }) {
                         </Button>
                         <Button size="sm" variant="outline" onClick={() => handleContactAction('decline')} disabled={isActioning}>
                             <X className="mr-2 h-4 w-4" /> Decline
-                        </Button>
-                    </div>
-                )}
-                 {notification.type === 'expense_invite' && (
-                     <div className="flex items-center justify-end gap-2">
-                        <Button size="sm" variant="outline" onClick={() => handleExpenseAction('approve')} disabled={isActioning}>
-                            <Check className="mr-2 h-4 w-4" /> Accept
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleExpenseAction('reject')} disabled={isActioning}>
-                            <X className="mr-2 h-4 w-4" /> Reject
                         </Button>
                     </div>
                 )}

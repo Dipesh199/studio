@@ -208,8 +208,6 @@ export default function SaveExpenseDialog({
     setIsSubmitting(true);
 
     let participants: string[] = [];
-    let status: 'pending' | 'accepted' = 'accepted';
-
     if (data.groupId === 'personal') {
       // Ensure personalExpenseUserId is valid
       if (!data.personalExpenseUserId || !users.find(u => u.id === data.personalExpenseUserId)) {
@@ -218,24 +216,12 @@ export default function SaveExpenseDialog({
         return;
       }
       participants = [data.paidById, data.personalExpenseUserId];
-      // Personal expenses between two people require approval if someone else paid or if it's split.
-      if(data.paidById === currentUserId) {
-        status = 'pending';
-      }
-
     } else {
       const group = groups.find(g => g.id === data.groupId);
       if (group) {
         participants = group.members;
       }
-      status = 'accepted'; // Group expenses are auto-approved
     }
-    
-    // Settlements are a form of personal expense that should be auto-accepted.
-    if (data.description.toLowerCase().startsWith('payment from')) {
-        status = 'accepted';
-    }
-
 
     const expensePayload: Partial<Expense> = {
       description: data.description,
@@ -255,7 +241,7 @@ export default function SaveExpenseDialog({
         } else {
             const newExpense: Omit<Expense, 'id'> = {
                 ...expensePayload,
-                status: status,
+                status: 'accepted',
                 date: new Date().toISOString(),
             } as Omit<Expense, 'id'>;
 
@@ -265,10 +251,8 @@ export default function SaveExpenseDialog({
             await createExpense(newExpense, currentUser);
             
             toast({
-                title: status === 'pending' ? 'Expense Submitted for Approval' : 'Expense Added!',
-                description: status === 'pending' 
-                    ? `${data.description} has been sent to the other party for approval.`
-                    : `${data.description} for $${data.amount} has been recorded.`,
+                title: 'Expense Added!',
+                description: `${data.description} for $${data.amount} has been recorded.`,
             });
         }
         onOpenChange(false); // Close dialog on success
