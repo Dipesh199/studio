@@ -26,6 +26,7 @@ import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import SaveExpenseDialog from '@/components/save-expense-dialog';
 import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
 import type { Timestamp } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
