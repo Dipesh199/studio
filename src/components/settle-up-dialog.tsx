@@ -54,7 +54,7 @@ export default function SettleUpDialog({ currentUser, otherUser, amount, type }:
     };
 
     try {
-      await createExpense(payment);
+      await createExpense(payment, currentUser);
       toast({
         title: 'Balance Settled!',
         description: `You've recorded a settlement of ${formatCurrency(amount)} with ${otherUser.name}.`,

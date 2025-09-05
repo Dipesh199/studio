@@ -2,7 +2,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Home, Users, History, LogOut, Handshake, UserPlus } from 'lucide-react';
+import { Home, Users, History, LogOut, Handshake, UserPlus, Bell } from 'lucide-react';
 import Link from 'next/link';
 import {
   SidebarHeader,
@@ -14,6 +14,7 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarGroupAction,
+  SidebarMenuBadge,
 } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -24,13 +25,14 @@ import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getExpensesForUser } from '@/lib/expenses';
 import { useEffect, useMemo, useState } from 'react';
 import { getAllUsers, getUser } from '@/lib/users';
-import type { User, Group } from '@/lib/types';
+import type { User, Group, Notification } from '@/lib/types';
 import { calculateBalances } from '@/lib/balance';
 import { getGroupsForUser } from '@/lib/groups';
 import { Skeleton } from './ui/skeleton';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import SaveExpenseDialog from './save-expense-dialog';
+import { getNotificationsForUser } from '@/lib/notifications';
 
 export default function AppSidebar() {
   const pathname = usePathname();
@@ -42,6 +44,10 @@ export default function AppSidebar() {
   const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
   const groupsQuery = useMemo(() => (user ? getGroupsForUser(user.uid) : null), [user]);
   const { data: groups, loading: groupsLoading } = useFirestoreQuery(groupsQuery);
+  
+  const notificationsQuery = useMemo(() => (user ? getNotificationsForUser(user.uid) : null), [user]);
+  const { data: notifications } = useFirestoreQuery<Notification>(notificationsQuery);
+  const unreadCount = useMemo(() => notifications.filter(n => !n.read).length, [notifications]);
 
 
   useEffect(() => {
@@ -68,6 +74,7 @@ export default function AppSidebar() {
     { href: '/dashboard', label: 'Dashboard', icon: Home },
     { href: '/groups', label: 'Groups', icon: Users },
     { href: '/history', label: 'History', icon: History },
+    { href: '/notifications', label: 'Notifications', icon: Bell, badge: unreadCount > 0 ? unreadCount : undefined },
   ];
 
   const peopleInNetwork = useMemo(() => {
@@ -108,6 +115,7 @@ export default function AppSidebar() {
                 <Link href={item.href}>
                   <item.icon />
                   <span>{item.label}</span>
+                   {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -121,7 +129,7 @@ export default function AppSidebar() {
                     People
                 </div>
                  <SidebarGroupAction asChild>
-                    <Link href="/people/add">
+                    <Link href="/people/add" title="Add People">
                         <UserPlus />
                     </Link>
                 </SidebarGroupAction>

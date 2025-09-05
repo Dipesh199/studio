@@ -259,7 +259,10 @@ export default function SaveExpenseDialog({
                 date: new Date().toISOString(),
             } as Omit<Expense, 'id'>;
 
-            await createExpense(newExpense);
+            const currentUser = users.find(u => u.id === currentUserId);
+            if (!currentUser) throw new Error("Current user not found");
+
+            await createExpense(newExpense, currentUser);
             
             toast({
                 title: status === 'pending' ? 'Expense Submitted for Approval' : 'Expense Added!',

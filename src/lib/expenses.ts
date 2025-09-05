@@ -1,7 +1,8 @@
 
 import { collection, query, where, addDoc, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
-import type { Expense } from './types';
+import type { Expense, User } from './types';
+import { createNotification } from './notifications';
 
 const expensesCollection = collection(db, 'expenses');
 
@@ -19,13 +20,33 @@ export function getExpensesForGroup(groupId: string) {
 
 
 // Create a new expense
-export async function createExpense(expenseData: Omit<Expense, 'id'>) {
+export async function createExpense(expenseData: Omit<Expense, 'id'>, currentUser: User) {
     // Firestore expects a Timestamp object for dates, not an ISO string.
     const dataToSave = {
         ...expenseData,
         date: Timestamp.fromDate(new Date(expenseData.date as string)),
     };
-    await addDoc(expensesCollection, dataToSave);
+    const docRef = await addDoc(expensesCollection, dataToSave);
+
+    // If it's a pending personal expense, create a notification
+    if (expenseData.status === 'pending' && expenseData.groupId === 'personal') {
+        const otherUserId = expenseData.participants.find(p => p !== currentUser.id);
+        if(otherUserId) {
+            await createNotification({
+                userId: otherUserId,
+                type: 'expense_invite',
+                data: {
+                    expenseId: docRef.id,
+                    fromUserName: currentUser.name,
+                    fromUserAvatar: currentUser.avatarUrl,
+                    expenseDescription: expenseData.description,
+                    amount: expenseData.amount / expenseData.participants.length,
+                },
+                read: false,
+                createdAt: new Date(),
+            });
+        }
+    }
 }
 
 // Update an existing expense

@@ -27,3 +27,20 @@ export type Expense = {
   // ID of the user who approved the expense (the one who didn't create it)
   approvedById?: string;
 };
+
+export type ExpenseInviteData = {
+    expenseId: string;
+    fromUserName: string;
+    fromUserAvatar: string;
+    expenseDescription: string;
+    amount: number;
+}
+
+export type Notification = {
+    id: string;
+    userId: string; // The user who should receive the notification
+    type: 'expense_invite' | 'generic'; // Add other types as needed
+    data: ExpenseInviteData | { [key: string]: any };
+    read: boolean;
+    createdAt: string | Timestamp | Date;
+}

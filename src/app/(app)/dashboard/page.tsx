@@ -84,37 +84,7 @@ export default function DashboardPage() {
     setExpenseToEdit(null);
     setSaveExpenseOpen(true);
   };
-
-  const handleApprove = async (expenseId: string) => {
-    setActioningExpense(expenseId);
-    try {
-        await approveExpense(expenseId, currentUserId);
-        toast({ title: 'Expense Approved', description: 'The expense has been added to your balance.' });
-    } catch (error) {
-        toast({ title: 'Error', description: 'Failed to approve expense.', variant: 'destructive' });
-    } finally {
-        setActioningExpense(null);
-    }
-  };
-
-  const handleReject = async (expenseId: string) => {
-    setActioningExpense(expenseId);
-    try {
-        await rejectExpense(expenseId, currentUserId);
-        toast({ title: 'Expense Rejected' });
-    } catch (error) {
-        toast({ title: 'Error', description: 'Failed to reject expense.', variant: 'destructive' });
-    } finally {
-        setActioningExpense(null);
-    }
-  };
   
-  const pendingExpenses = expenses.filter(e => 
-    e.status === 'pending' && 
-    e.paidById !== currentUserId && 
-    e.participants.includes(currentUserId)
-  );
-
   const acceptedExpenses = expenses.filter(e => e.status === 'accepted');
 
   if (groupsLoading || expensesLoading || !users.length) {
@@ -193,42 +163,6 @@ export default function DashboardPage() {
       )}
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {pendingExpenses.length > 0 && (
-             <Card className="md:col-span-2 lg:col-span-3 border-yellow-500">
-                <CardHeader>
-                    <CardTitle className="text-yellow-600">Pending Approvals</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <ul className="space-y-4">
-                        {pendingExpenses.map(expense => {
-                             const payer = users.find(u => u.id === expense.paidById);
-                             const yourShare = expense.amount / expense.participants.length;
-                             const isActioning = actioningExpense === expense.id;
-                             return (
-                                <li key={expense.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50">
-                                    <div className="flex items-center gap-3">
-                                        <Image src={payer?.avatarUrl || ''} alt={payer?.name || ''} width={40} height={40} className="rounded-full" data-ai-hint="person avatar" />
-                                        <div>
-                                            <p className="font-medium">{payer?.name} says you owe them {formatCurrency(yourShare)} for "{expense.description}"</p>
-                                            <p className="text-sm text-muted-foreground">Total expense: {formatCurrency(expense.amount)} on {formatDate(expense.date)}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Button size="icon" variant="outline" className="h-8 w-8 text-green-600 hover:text-green-700" onClick={() => handleApprove(expense.id)} disabled={isActioning}>
-                                            <Check className="h-4 w-4" />
-                                        </Button>
-                                        <Button size="icon" variant="outline" className="h-8 w-8 text-red-600 hover:text-red-700" onClick={() => handleReject(expense.id)} disabled={isActioning}>
-                                            <X className="h-4 w-4" />
-                                        </Button>
-                                    </div>
-                                </li>
-                            )
-                        })}
-                    </ul>
-                </CardContent>
-            </Card>
-        )}
-
 
         <Card className="lg:col-span-1">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
