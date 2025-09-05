@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -43,7 +43,7 @@ import { db } from '@/lib/firebase';
 const expenseSchema = z.object({
   description: z.string().min(1, 'Description is required.'),
   amount: z.coerce.number().min(0.01, 'Amount must be greater than 0.'),
-  groupId: z.string(), // Can be empty for personal expenses
+  groupId: z.string(), // Can be 'personal'
   paidById: z.string().min(1, 'Please select who paid.'),
   personalExpenseUserId: z.string().optional(), // For personal expenses
 }).refine(data => {
@@ -78,16 +78,32 @@ export default function AddExpenseDialog({
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // If only one group is passed, it's the context for the expense.
+  const isGroupContext = groups.length === 1 && groups[0].id !== 'personal';
+  const defaultGroupId = isGroupContext ? groups[0].id : '';
+
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
       description: '',
       amount: 0,
-      groupId: '',
+      groupId: defaultGroupId,
       paidById: currentUserId,
       personalExpenseUserId: '',
     },
   });
+  
+  // Reset form when dialog opens/closes or group context changes
+  useEffect(() => {
+    form.reset({
+      description: '',
+      amount: 0,
+      groupId: defaultGroupId,
+      paidById: currentUserId,
+      personalExpenseUserId: '',
+    });
+  }, [open, defaultGroupId, currentUserId, form]);
+
 
   const selectedGroupId = form.watch('groupId');
 
@@ -172,14 +188,7 @@ export default function AddExpenseDialog({
         title: 'Expense Added!',
         description: `${data.description} for $${data.amount} has been recorded.`,
       });
-      form.reset({
-        description: '',
-        amount: 0,
-        groupId: '',
-        paidById: currentUserId,
-        personalExpenseUserId: '',
-      });
-      onOpenChange(false);
+      onOpenChange(false); // Close dialog on success
     } catch (error) {
       console.error('Failed to create expense', error);
       toast({
@@ -198,7 +207,10 @@ export default function AddExpenseDialog({
         <DialogHeader>
           <DialogTitle>Add Expense</DialogTitle>
           <DialogDescription>
-            Enter the details of the expense. Select a group or a person for a personal expense.
+             {isGroupContext 
+              ? `Adding expense to "${groups[0].name}"`
+              : "Enter the details of the expense. Select a group or a person for a personal expense."
+             }
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -247,34 +259,37 @@ export default function AddExpenseDialog({
               />
             </div>
 
-            <div className="space-y-2">
-                <FormField
-                  control={form.control}
-                  name="groupId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Share with</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a group or person" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="personal">Personal Expense</SelectItem>
-                          <Separator />
-                          {groups.map((group) => (
-                            <SelectItem key={group.id} value={group.id}>
-                              {group.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+            {!isGroupContext && (
+                <div className="space-y-2">
+                    <FormField
+                    control={form.control}
+                    name="groupId"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Share with</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select a group or person" />
+                            </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                            <SelectItem value="personal">Personal Expense</SelectItem>
+                            <Separator />
+                            {groups.map((group) => (
+                                <SelectItem key={group.id} value={group.id}>
+                                {group.name}
+                                </SelectItem>
+                            ))}
+                            </SelectContent>
+                        </Select>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                </div>
+            )}
+
 
             {selectedGroupId === 'personal' && (
                <div className="space-y-2">
@@ -321,7 +336,7 @@ export default function AddExpenseDialog({
                       <SelectContent>
                         {availablePayers.map((user) => (
                           <SelectItem key={user.id} value={user.id}>
-                            {user.name === users.find(u=>u.id === currentUserId)?.name ? 'You' : user.name}
+                            {user.id === currentUserId ? 'You' : user.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
