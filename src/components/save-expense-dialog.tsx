@@ -232,8 +232,11 @@ export default function SaveExpenseDialog({
     };
     
     try {
+        const currentUser = users.find(u => u.id === currentUserId);
+        if (!currentUser) throw new Error("Current user not found");
+
         if (isEditMode) {
-            await updateExpense(expenseToEdit.id, expensePayload);
+            await updateExpense(expenseToEdit.id, expensePayload, currentUser, users, groups);
             toast({
                 title: 'Expense Updated!',
                 description: `${data.description} has been successfully updated.`,
@@ -245,10 +248,7 @@ export default function SaveExpenseDialog({
                 date: new Date().toISOString(),
             } as Omit<Expense, 'id'>;
 
-            const currentUser = users.find(u => u.id === currentUserId);
-            if (!currentUser) throw new Error("Current user not found");
-
-            await createExpense(newExpense, currentUser);
+            await createExpense(newExpense, currentUser, users, groups);
             
             toast({
                 title: 'Expense Added!',
@@ -305,7 +305,7 @@ export default function SaveExpenseDialog({
                           size="icon"
                           className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground"
                           onClick={handleSuggestion}
-                          disabled={isSuggesting || isEditMode}
+                          disabled={isSuggesting}
                           aria-label="Get AI suggestion"
                         >
                           <Wand2 className={`h-4 w-4 ${isSuggesting ? 'animate-pulse' : ''}`} />

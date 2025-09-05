@@ -6,8 +6,8 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { calculateBalances } from '@/lib/balance';
-import type { User, Group, Expense } from '@/lib/types';
-import { CircleDollarSign, Scale, MoreHorizontal, Pencil, Trash2, Check, X } from 'lucide-react';
+import type { User, Group, Expense, Notification } from '@/lib/types';
+import { Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import SaveExpenseDialog from '@/components/save-expense-dialog';
@@ -15,14 +15,12 @@ import { useState, useEffect, useMemo } from 'react';
 import { getAllUsers } from '@/lib/users';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getGroupsForUser } from '@/lib/groups';
-import { getExpensesForUser, approveExpense, rejectExpense } from '@/lib/expenses';
+import { getExpensesForUser } from '@/lib/expenses';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
 import type { Timestamp } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
+import { getNotificationsForUser } from '@/lib/notifications';
+import { ActivityFeed } from '@/components/activity-feed';
+
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -31,36 +29,21 @@ function formatCurrency(amount: number) {
   }).format(amount);
 }
 
-function formatDate(date: string | Date | Timestamp): string {
-    if (typeof date === 'string') {
-        return new Date(date).toLocaleDateString();
-    }
-    if (date instanceof Date) {
-        return date.toLocaleDateString();
-    }
-    // It's a Firestore Timestamp
-    return date.toDate().toLocaleDateString();
-}
-
-
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { toast } = useToast();
   const [isSaveExpenseOpen, setSaveExpenseOpen] = useState(false);
-  const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
-  const [isDeleteExpenseOpen, setDeleteExpenseOpen] = useState(false);
-  const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
   const [users, setUsers] = useState<User[]>([]);
-  const [actioningExpense, setActioningExpense] = useState<string | null>(null);
 
   const currentUserId = user!.uid;
-  const currentUser = { id: user!.uid, name: user!.displayName || 'Anonymous', avatarUrl: user!.photoURL || '', email: user!.email || '' } as User;
+  const currentUser = useMemo(() => users.find(u => u.id === currentUserId), [users, currentUserId]);
   
   const groupsQuery = useMemo(() => getGroupsForUser(currentUserId), [currentUserId]);
   const expensesQuery = useMemo(() => getExpensesForUser(currentUserId), [currentUserId]);
+  const notificationsQuery = useMemo(() => getNotificationsForUser(currentUserId), [currentUserId]);
 
-  const { data: groups, loading: groupsLoading } = useFirestoreQuery(groupsQuery);
-  const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
+  const { data: groups, loading: groupsLoading } = useFirestoreQuery<Group>(groupsQuery);
+  const { data: expenses, loading: expensesLoading } = useFirestoreQuery<Expense>(expensesQuery);
+  const { data: notifications, loading: notificationsLoading } = useFirestoreQuery<Notification>(notificationsQuery);
   
   useEffect(() => {
     async function loadUsers() {
@@ -70,24 +53,11 @@ export default function DashboardPage() {
     loadUsers();
   }, []);
   
-  const handleEditExpense = (expense: Expense) => {
-    setExpenseToEdit(expense);
-    setSaveExpenseOpen(true);
-  };
-  
-  const handleDeleteExpense = (expense: Expense) => {
-    setExpenseToDelete(expense);
-    setDeleteExpenseOpen(true);
-  };
-  
   const handleAddExpense = () => {
-    setExpenseToEdit(null);
     setSaveExpenseOpen(true);
   };
   
-  const acceptedExpenses = expenses.filter(e => e.status === 'accepted');
-
-  if (groupsLoading || expensesLoading || !users.length) {
+  if (groupsLoading || expensesLoading || notificationsLoading || !users.length || !currentUser) {
     return (
       <>
         <PageHeader title="Dashboard">
@@ -133,12 +103,6 @@ export default function DashboardPage() {
   const totalYouOwe = allBalances.reduce((acc, b) => (b.type === 'youOwe' ? acc + b.amount : acc), 0);
   const netBalance = totalOwedToYou - totalYouOwe;
 
-  const recentExpenses = [...acceptedExpenses].sort((a, b) => {
-    const dateA = a.date instanceof Date ? a.date.getTime() : (typeof a.date === 'string' ? new Date(a.date).getTime() : a.date.toMillis());
-    const dateB = b.date instanceof Date ? b.date.getTime() : (typeof b.date === 'string' ? new Date(b.date).getTime() : b.date.toMillis());
-    return dateB - dateA;
-  }).slice(0, 5);
-
 
   return (
     <>
@@ -152,15 +116,7 @@ export default function DashboardPage() {
         groups={groups}
         users={users}
         currentUserId={currentUserId}
-        expenseToEdit={expenseToEdit}
       />
-      {expenseToDelete && (
-        <DeleteExpenseDialog
-          expense={expenseToDelete}
-          open={isDeleteExpenseOpen}
-          onOpenChange={setDeleteExpenseOpen}
-        />
-      )}
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
 
@@ -222,54 +178,7 @@ export default function DashboardPage() {
             <CardTitle>Recent Activity</CardTitle>
           </CardHeader>
           <CardContent>
-            {recentExpenses.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No recent expenses to show.</p>
-            ) : (
-                 <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Description</TableHead>
-                            <TableHead>Date</TableHead>
-                            <TableHead className="text-right">Your Share</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {recentExpenses.map((expense) => {
-                            const isPersonal = expense.groupId === 'personal';
-                            const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
-                            const youPaid = expense.paidById === currentUserId;
-                            const share = expense.amount / expense.participants.length;
-                            const yourShareAmount = youPaid ? expense.amount - share : (expense.participants.includes(currentUserId) ? -share : 0);
-
-                            if (Math.abs(yourShareAmount) < 0.01 && !expense.description.startsWith('Payment')) return null;
-                            
-                            return (
-                            <TableRow key={expense.id}>
-                                <TableCell>
-                                    <div className="flex items-center gap-2">
-                                        <p className="font-medium">{expense.description}</p>
-                                        {group ? (
-                                            <Badge variant="outline">{group.name}</Badge>
-                                        ) : (
-                                            <Badge variant="secondary">Personal</Badge>
-                                        )}
-                                    </div>
-                                    <p className="text-sm text-muted-foreground">
-                                        {youPaid ? 'You paid' : `${users.find(u => u.id === expense.paidById)?.name || 'Someone'} paid`} {formatCurrency(expense.amount)}
-                                    </p>
-                                </TableCell>
-                                <TableCell>{formatDate(expense.date)}</TableCell>
-                                <TableCell className="text-right">
-                                    <span className={`font-medium ${yourShareAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                        {yourShareAmount >= 0 ? '+' : '-'} {formatCurrency(Math.abs(yourShareAmount))}
-                                    </span>
-                                </TableCell>
-                            </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
-            )}
+            <ActivityFeed notifications={notifications.slice(0,5)} users={users} groups={groups} />
           </CardContent>
         </Card>
       </div>

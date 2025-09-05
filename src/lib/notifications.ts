@@ -1,29 +1,35 @@
 
-import { collection, addDoc, query, where, orderBy, Timestamp, doc, updateDoc } from "firebase/firestore";
+import { collection, addDoc, query, where, orderBy, Timestamp, doc, updateDoc, writeBatch } from "firebase/firestore";
 import { db } from "./firebase";
 import type { Notification } from "./types";
 
 const notificationsCollection = collection(db, 'notifications');
 
 // Function to create a new notification
-export async function createNotification(notificationData: Omit<Notification, 'id'>) {
+export async function createNotification(notificationData: Omit<Notification, 'id'>, batch?: ReturnType<typeof writeBatch>) {
     try {
         const dataToSave = {
             ...notificationData,
             createdAt: Timestamp.fromDate(new Date(notificationData.createdAt as Date)),
         }
-        await addDoc(notificationsCollection, dataToSave);
+        
+        if (batch) {
+             const newNotifRef = doc(collection(db, "notifications"));
+             batch.set(newNotifRef, dataToSave);
+        } else {
+            await addDoc(notificationsCollection, dataToSave);
+        }
+
     } catch (error) {
         console.error("Error creating notification: ", error);
         throw error;
     }
 }
 
-// Function to get all notifications for a user
+// Function to get all notifications for a user, sorted by creation date
 export function getNotificationsForUser(userId: string) {
     if (!userId) return null;
-    // Sorting will be done on the client to avoid needing a composite index
-    return query(notificationsCollection, where('userId', '==', userId));
+    return query(notificationsCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
 }
 
 // Function to mark a notification as read

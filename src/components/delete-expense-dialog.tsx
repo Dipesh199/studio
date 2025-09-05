@@ -12,31 +12,41 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { deleteExpense } from '@/lib/expenses';
-import type { Expense } from '@/lib/types';
+import type { Expense, User, Group } from '@/lib/types';
+import { useAuth } from '@/contexts/auth-context';
 
 interface DeleteExpenseDialogProps {
   expense: Expense;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  trigger?: React.ReactNode;
+  users: User[];
+  groups: Group[];
 }
 
 export function DeleteExpenseDialog({
   expense,
   open,
   onOpenChange,
-  trigger,
+  users,
+  groups
 }: DeleteExpenseDialogProps) {
+  const { user: currentUser } = useAuth();
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
 
   const handleDelete = async () => {
+    if (!currentUser) return;
     setIsDeleting(true);
+    const user = users.find(u => u.id === currentUser.id);
+    if (!user) {
+        setIsDeleting(false);
+        return;
+    };
+
     try {
-      await deleteExpense(expense.id);
+      await deleteExpense(expense, user, users, groups);
       toast({
         title: 'Expense Deleted',
         description: `"${expense.description}" has been successfully deleted.`,
@@ -56,7 +66,6 @@ export function DeleteExpenseDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      {trigger}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>

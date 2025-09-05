@@ -46,17 +46,6 @@ function formatDate(date: string | Date | Timestamp): string {
     return date.toDate().toLocaleDateString();
 }
 
-function StatusBadge({ status }: { status: Expense['status'] }) {
-    switch (status) {
-        case 'rejected':
-            return <Badge variant="destructive">Rejected</Badge>;
-        case 'accepted':
-            return <Badge variant="outline" className="border-green-500 text-green-600">Accepted</Badge>;
-        default:
-            return null;
-    }
-}
-
 export default function HistoryPage() {
   const { user } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
@@ -141,6 +130,8 @@ export default function HistoryPage() {
           expense={expenseToDelete}
           open={isDeleteExpenseOpen}
           onOpenChange={setDeleteExpenseOpen}
+          users={users}
+          groups={groups}
         />
       )}
 
@@ -154,20 +145,19 @@ export default function HistoryPage() {
                 <TableHead>Group</TableHead>
                 <TableHead>Paid By</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
-                <TableHead>Status</TableHead>
                  <TableHead className="w-[50px]"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sortedExpenses.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     No expenses yet. Add one from the dashboard!
                   </TableCell>
                 </TableRow>
               ) : sortedExpenses.map((expense) => {
                 const payer = users.find((u) => u.id === expense.paidById);
-                const canDelete = expense.paidById === user?.uid;
+                const canModify = expense.paidById === user?.uid;
 
                 return (
                   <TableRow key={expense.id}>
@@ -193,10 +183,7 @@ export default function HistoryPage() {
                       {formatCurrency(expense.amount)}
                     </TableCell>
                      <TableCell>
-                        <StatusBadge status={expense.status} />
-                     </TableCell>
-                     <TableCell>
-                        {canDelete && (
+                        {canModify && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <button className="flex items-center justify-center h-8 w-8 p-0 rounded-md hover:bg-muted">
@@ -205,7 +192,7 @@ export default function HistoryPage() {
                                     </button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onClick={() => handleEditExpense(expense)} disabled>
+                                    <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
                                         <Pencil className="mr-2 h-4 w-4" />
                                         <span>Edit</span>
                                     </DropdownMenuItem>

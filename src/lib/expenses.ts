@@ -1,7 +1,7 @@
 
-import { collection, query, where, addDoc, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, addDoc, Timestamp, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import type { Expense, User } from './types';
+import type { Expense, User, Group, ExpenseNotificationData } from './types';
 import { createNotification } from './notifications';
 
 const expensesCollection = collection(db, 'expenses');
@@ -19,40 +19,113 @@ export function getExpensesForGroup(groupId: string) {
 }
 
 
-// Create a new expense
-export async function createExpense(expenseData: Omit<Expense, 'id'>, currentUser: User) {
-    // Firestore expects a Timestamp object for dates, not an ISO string.
+// Create a new expense and notify participants
+export async function createExpense(
+    expenseData: Omit<Expense, 'id'>, 
+    currentUser: User, 
+    allUsers: User[],
+    allGroups: Group[]
+) {
     const dataToSave = {
         ...expenseData,
         date: Timestamp.fromDate(new Date(expenseData.date as string)),
+        status: 'accepted', // All expenses are auto-accepted
     };
-    await addDoc(expensesCollection, dataToSave);
+    const docRef = await addDoc(expensesCollection, dataToSave);
+    
+    // Notify participants
+    const batch = writeBatch(db);
+    const notificationData: ExpenseNotificationData = {
+        fromUserId: currentUser.id,
+        expenseId: docRef.id,
+        expenseDescription: expenseData.description,
+        groupId: expenseData.groupId,
+        isPersonal: expenseData.groupId === 'personal'
+    };
+
+    expenseData.participants.forEach(participantId => {
+        if (participantId !== currentUser.id) {
+            createNotification({
+                userId: participantId,
+                type: 'expense_added',
+                data: notificationData,
+                read: false,
+                createdAt: new Date(),
+            }, batch);
+        }
+    });
+
+    await batch.commit();
 }
 
-// Update an existing expense
-export async function updateExpense(expenseId: string, expenseData: Partial<Omit<Expense, 'id' | 'date'>>) {
+// Update an existing expense and notify participants
+export async function updateExpense(
+    expenseId: string, 
+    expenseData: Partial<Expense>,
+    currentUser: User,
+    allUsers: User[],
+    allGroups: Group[]
+) {
     const expenseRef = doc(db, 'expenses', expenseId);
     await updateDoc(expenseRef, expenseData);
+    
+    // Notify participants
+    const participants = expenseData.participants || [];
+    const batch = writeBatch(db);
+    const notificationData: ExpenseNotificationData = {
+        fromUserId: currentUser.id,
+        expenseId: expenseId,
+        expenseDescription: expenseData.description || 'an expense',
+        groupId: expenseData.groupId,
+        isPersonal: expenseData.groupId === 'personal'
+    };
+
+    participants.forEach(participantId => {
+        if (participantId !== currentUser.id) {
+            createNotification({
+                userId: participantId,
+                type: 'expense_updated',
+                data: notificationData,
+                read: false,
+                createdAt: new Date(),
+            }, batch);
+        }
+    });
+    
+    await batch.commit();
 }
 
-// Delete an expense
-export async function deleteExpense(expenseId: string) {
-    const expenseRef = doc(db, 'expenses', expenseId);
+// Delete an expense and notify participants
+export async function deleteExpense(
+    expense: Expense,
+    currentUser: User,
+    allUsers: User[],
+    allGroups: Group[]
+) {
+    const expenseRef = doc(db, 'expenses', expense.id);
     await deleteDoc(expenseRef);
-}
 
-// Approve an expense
-export async function approveExpense(expenseId: string, userId: string) {
-    const expenseRef = doc(db, 'expenses', expenseId);
-    await updateDoc(expenseRef, {
-        status: 'accepted',
-    });
-}
+    // Notify participants
+    const batch = writeBatch(db);
+    const notificationData: ExpenseNotificationData = {
+        fromUserId: currentUser.id,
+        expenseId: expense.id,
+        expenseDescription: expense.description,
+        groupId: expense.groupId,
+        isPersonal: expense.groupId === 'personal'
+    };
 
-// Reject an expense
-export async function rejectExpense(expenseId: string, userId: string) {
-    const expenseRef = doc(db, 'expenses', expenseId);
-    await updateDoc(expenseRef, {
-        status: 'rejected',
+    expense.participants.forEach(participantId => {
+        if (participantId !== currentUser.id) {
+            createNotification({
+                userId: participantId,
+                type: 'expense_deleted',
+                data: notificationData,
+                read: false,
+                createdAt: new Date(),
+            }, batch);
+        }
     });
+
+    await batch.commit();
 }

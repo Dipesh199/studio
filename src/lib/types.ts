@@ -33,12 +33,22 @@ export type ContactInviteData = {
     fromUserAvatar: string;
 };
 
+export type ExpenseNotificationData = {
+    fromUserId: string;
+    expenseId: string;
+    expenseDescription: string;
+    groupId?: string;
+    isPersonal?: boolean;
+}
+
+export type NotificationData = ContactInviteData | ExpenseNotificationData | { fromUserId: string; [key: string]: any };
+
 
 export type Notification = {
     id: string;
     userId: string; // The user who should receive the notification
-    type: 'contact_invite' | 'generic'; // Add other types as needed
-    data: ContactInviteData | { [key: string]: any };
+    type: 'contact_invite' | 'expense_added' | 'expense_updated' | 'expense_deleted';
+    data: NotificationData;
     read: boolean;
     createdAt: string | Timestamp | Date;
 }
