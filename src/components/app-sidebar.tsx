@@ -2,7 +2,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Home, Users, History, LogOut, Handshake } from 'lucide-react';
+import { Home, Users, History, LogOut, Handshake, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import {
   SidebarHeader,
@@ -13,6 +13,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
+  SidebarGroupAction,
 } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -22,17 +23,21 @@ import { Button } from './ui/button';
 import { useFirestoreQuery } from '@/hooks/use-firestore-query';
 import { getExpensesForUser } from '@/lib/expenses';
 import { useEffect, useMemo, useState } from 'react';
-import { getAllUsers } from '@/lib/users';
+import { getAllUsers, getUser } from '@/lib/users';
 import type { User, Group } from '@/lib/types';
 import { calculateBalances } from '@/lib/balance';
 import { getGroupsForUser } from '@/lib/groups';
 import { Skeleton } from './ui/skeleton';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import SaveExpenseDialog from './save-expense-dialog';
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const { user, signOut, loading } = useAuth();
   const [allUsers, setAllUsers] = useState<User[]>([]);
-
+  const [currentUserData, setCurrentUserData] = useState<User | null>(null);
+  
   const expensesQuery = useMemo(() => (user ? getExpensesForUser(user.uid) : null), [user]);
   const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
   const groupsQuery = useMemo(() => (user ? getGroupsForUser(user.uid) : null), [user]);
@@ -47,32 +52,28 @@ export default function AppSidebar() {
     loadUsers();
   }, []);
 
+  useEffect(() => {
+    if (user) {
+        const userDocRef = doc(db, 'users', user.uid);
+        const unsubscribe = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+                setCurrentUserData({ id: doc.id, ...doc.data() } as User);
+            }
+        });
+        return () => unsubscribe();
+    }
+  }, [user]);
+
   const menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: Home },
     { href: '/groups', label: 'Groups', icon: Users },
     { href: '/history', label: 'History', icon: History },
   ];
 
-  const peopleWithWhomIHaveExpenses = useMemo(() => {
-    if (!user || !expenses.length || !allUsers.length) return [];
-    
-    const relatedUserIds = new Set<string>();
-    expenses.forEach(expense => {
-      // For personal 'payment' expenses, only add the other participant
-      if (expense.description.startsWith('Payment from')) {
-         const otherPerson = expense.participants.find(p => p !== user.uid);
-         if(otherPerson) relatedUserIds.add(otherPerson);
-      } else {
-         expense.participants.forEach(id => relatedUserIds.add(id));
-         relatedUserIds.add(expense.paidById);
-      }
-    });
-
-    relatedUserIds.delete(user.uid);
-    
-    return allUsers.filter(u => relatedUserIds.has(u.id));
-
-  }, [user, expenses, allUsers]);
+  const peopleInNetwork = useMemo(() => {
+    if (!currentUserData || !currentUserData.contacts) return [];
+    return allUsers.filter(u => currentUserData.contacts!.includes(u.id));
+  }, [currentUserData, allUsers]);
 
   const balances = useMemo(() => {
       if (!user || !expenses.length || !allUsers.length || !groups) return [];
@@ -119,6 +120,11 @@ export default function AppSidebar() {
                     <Handshake />
                     People
                 </div>
+                 <SidebarGroupAction asChild>
+                    <Link href="/people/add">
+                        <UserPlus />
+                    </Link>
+                </SidebarGroupAction>
             </SidebarGroupLabel>
             <SidebarMenu>
                 {expensesLoading || groupsLoading ? (
@@ -127,7 +133,7 @@ export default function AppSidebar() {
                     <Skeleton className="h-8 w-full" />
                   </>
                 ) : (
-                  peopleWithWhomIHaveExpenses.map(person => {
+                  peopleInNetwork.map(person => {
                     const balanceType = getBalanceTypeForUser(person.id);
                     return (
                         <SidebarMenuItem key={person.id}>

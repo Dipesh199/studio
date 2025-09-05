@@ -6,6 +6,7 @@ export type User = {
   name: string;
   avatarUrl: string;
   email: string;
+  contacts?: string[]; // array of user IDs
 };
 
 export type Group = {

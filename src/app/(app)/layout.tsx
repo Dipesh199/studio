@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from 'react';
@@ -42,7 +43,7 @@ export default function AppLayout({
             <AppSidebar />
           </Sidebar>
           <SidebarInset>
-              <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
+              <header className="flex h-14 items-center justify-between gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
                   <SidebarTrigger className="md:hidden" />
                    <div className='w-full'></div>
               </header>

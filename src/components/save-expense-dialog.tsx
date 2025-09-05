@@ -37,7 +37,7 @@ import { getExpenseSuggestion } from '@/lib/actions';
 import { Wand2 } from 'lucide-react';
 import { Separator } from './ui/separator';
 import { createExpense, updateExpense } from '@/lib/expenses';
-import { addDoc, collection } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 const expenseSchema = z.object({
@@ -81,8 +81,21 @@ export default function SaveExpenseDialog({
   const { toast } = useToast();
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [currentUserData, setCurrentUserData] = useState<User | null>(null);
 
   const isEditMode = !!expenseToEdit;
+
+  useEffect(() => {
+    if (currentUserId) {
+        const userDocRef = doc(db, 'users', currentUserId);
+        const unsubscribe = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+                setCurrentUserData({ id: doc.id, ...doc.data() } as User);
+            }
+        });
+        return () => unsubscribe();
+    }
+  }, [currentUserId]);
 
   // If only one group is passed, it's the context for the expense.
   const isGroupContext = groups.length === 1 && groups[0].id !== 'personal';
@@ -146,7 +159,11 @@ export default function SaveExpenseDialog({
     return users.filter(u => group.members.includes(u.id));
   }, [selectedGroupId, groups, users, currentUserId, form.watch('personalExpenseUserId')]);
   
-  const otherUsers = users.filter(u => u.id !== currentUserId);
+  const otherUsersInNetwork = useMemo(() => {
+      if (!currentUserData || !currentUserData.contacts) return [];
+      return users.filter(u => currentUserData.contacts!.includes(u.id) && u.id !== currentUserId);
+  }, [currentUserData, users, currentUserId]);
+
 
   const handleSuggestion = async () => {
     const description = form.getValues('description');
@@ -345,17 +362,22 @@ export default function SaveExpenseDialog({
                       <Select onValueChange={field.onChange} value={field.value} disabled={isEditMode}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select a person" />
+                            <SelectValue placeholder="Select a person from your network" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {otherUsers.map((user) => (
+                          {otherUsersInNetwork.map((user) => (
                             <SelectItem key={user.id} value={user.id}>
                               {user.name}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
+                       {otherUsersInNetwork.length === 0 && (
+                            <p className="text-xs text-muted-foreground pt-1">
+                                You haven&apos;t added anyone to your personal network yet. Go to People -&gt; Add People.
+                            </p>
+                        )}
                       <FormMessage />
                     </FormItem>
                   )}

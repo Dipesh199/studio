@@ -59,6 +59,7 @@ export default function SignUpPage() {
         name: displayName,
         email: user.email,
         avatarUrl: `https://i.pravatar.cc/150?u=${user.uid}`,
+        contacts: [],
       });
       
       router.push('/dashboard');
