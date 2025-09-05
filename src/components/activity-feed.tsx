@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
@@ -167,6 +167,7 @@ function NotificationRow({ notification, users, groups }: { notification: Notifi
 
 
 export function ActivityFeed({ notifications, users, groups }: { notifications: Notification[], users: User[], groups: Group[] }) {
+    // Sort notifications client-side to avoid complex Firestore queries
     const sortedNotifications = useMemo(() => {
         return [...notifications].sort((a, b) => {
             const dateA = a.createdAt instanceof Timestamp ? a.createdAt.toMillis() : new Date(a.createdAt as string).getTime();

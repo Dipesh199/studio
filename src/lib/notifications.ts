@@ -26,10 +26,12 @@ export async function createNotification(notificationData: Omit<Notification, 'i
     }
 }
 
-// Function to get all notifications for a user, sorted by creation date
+// Function to get all notifications for a user
 export function getNotificationsForUser(userId: string) {
     if (!userId) return null;
-    return query(notificationsCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    // Removed orderBy('createdAt', 'desc') to avoid needing a composite index.
+    // Sorting will be handled on the client.
+    return query(notificationsCollection, where('userId', '==', userId));
 }
 
 // Function to mark a notification as read
