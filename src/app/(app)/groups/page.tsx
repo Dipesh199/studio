@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -81,32 +82,34 @@ export default function GroupsPage() {
             {groups.map((group) => {
               const groupMembers = group.members.map(memberId => allUsers.find(u => u.id === memberId)).filter(Boolean) as User[];
               return (
-                <Card key={group.id}>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-muted-foreground" />
-                      {group.name}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex -space-x-2 overflow-hidden">
-                      {groupMembers.map((member) => (
-                        <Image
-                          key={member.id}
-                          src={member.avatarUrl}
-                          alt={member.name}
-                          width={32}
-                          height={32}
-                          className="inline-block rounded-full ring-2 ring-background"
-                          data-ai-hint="person avatar"
-                        />
-                      ))}
-                    </div>
-                  </CardContent>
-                  <CardFooter>
-                     <p className="text-sm text-muted-foreground">{group.members.length} members</p>
-                  </CardFooter>
-                </Card>
+                <Link href={`/groups/${group.id}`} key={group.id} className="block hover:shadow-lg transition-shadow duration-200 rounded-lg">
+                    <Card className="h-full">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                        <Users className="h-5 w-5 text-muted-foreground" />
+                        {group.name}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex -space-x-2 overflow-hidden">
+                        {groupMembers.map((member) => (
+                            <Image
+                            key={member.id}
+                            src={member.avatarUrl}
+                            alt={member.name}
+                            width={32}
+                            height={32}
+                            className="inline-block rounded-full ring-2 ring-background"
+                            data-ai-hint="person avatar"
+                            />
+                        ))}
+                        </div>
+                    </CardContent>
+                    <CardFooter>
+                        <p className="text-sm text-muted-foreground">{group.members.length} members</p>
+                    </CardFooter>
+                    </Card>
+                </Link>
               );
             })}
           </div>
