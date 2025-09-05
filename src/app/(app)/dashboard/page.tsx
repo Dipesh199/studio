@@ -8,6 +8,7 @@ import { calculateBalances } from '@/lib/balance';
 import type { User } from '@/lib/types';
 import { CircleDollarSign, Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -29,6 +30,7 @@ export default function DashboardPage() {
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8">
       <PageHeader title="Dashboard">
+        <SidebarTrigger className="hidden md:flex" />
         <AddExpenseDialog trigger={<Button>Add Expense</Button>} />
       </PageHeader>
 

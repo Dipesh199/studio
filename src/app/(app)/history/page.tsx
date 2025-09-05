@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { expenses, users, groups } from '@/lib/data';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -23,7 +24,9 @@ export default function HistoryPage() {
 
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8">
-      <PageHeader title="Expense History" />
+      <PageHeader title="Expense History" >
+        <SidebarTrigger className="hidden md:flex" />
+      </PageHeader>
       <Card>
         <CardContent className="pt-6">
           <Table>

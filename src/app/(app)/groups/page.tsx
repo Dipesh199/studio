@@ -4,11 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { groups, users } from '@/lib/data';
 import { Users } from 'lucide-react';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 
 export default function GroupsPage() {
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8">
       <PageHeader title="Groups">
+        <SidebarTrigger className="hidden md:flex" />
         <Button>Create Group</Button>
       </PageHeader>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
