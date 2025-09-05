@@ -187,7 +187,7 @@ export default function HistoryPage() {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => handleEditExpense(expense)}>
+                                <DropdownMenuItem onClick={() => handleEditExpense(expense)} disabled>
                                     <Pencil className="mr-2 h-4 w-4" />
                                     <span>Edit</span>
                                 </DropdownMenuItem>
