@@ -7,6 +7,7 @@ export type User = {
   avatarUrl: string;
   email: string;
   contacts?: string[]; // array of user IDs
+  pendingInvites?: string[]; // array of user IDs that this user has invited
 };
 
 export type Group = {
@@ -36,11 +37,18 @@ export type ExpenseInviteData = {
     amount: number;
 }
 
+export type ContactInviteData = {
+    fromUserId: string;
+    fromUserName: string;
+    fromUserAvatar: string;
+};
+
+
 export type Notification = {
     id: string;
     userId: string; // The user who should receive the notification
-    type: 'expense_invite' | 'generic'; // Add other types as needed
-    data: ExpenseInviteData | { [key: string]: any };
+    type: 'expense_invite' | 'contact_invite' | 'generic'; // Add other types as needed
+    data: ExpenseInviteData | ContactInviteData | { [key: string]: any };
     read: boolean;
     createdAt: string | Timestamp | Date;
 }

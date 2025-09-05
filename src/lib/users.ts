@@ -1,5 +1,5 @@
 
-import { collection, getDocs, doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, arrayUnion, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import type { User } from '@/lib/types';
 
@@ -31,7 +31,7 @@ export async function getUser(userId: string): Promise<User | null> {
     }
 }
 
-// Add a user to another user's contact list
+// Add a user to another user's contact list - DEPRECATED in favor of acceptContactInvite
 export async function addUserToContacts(currentUserId: string, contactUserId: string) {
     if (currentUserId === contactUserId) return; // Can't add yourself
     try {
@@ -43,4 +43,26 @@ export async function addUserToContacts(currentUserId: string, contactUserId: st
         console.error("Error adding user to contacts:", error);
         throw error;
     }
+}
+
+// Used when an invitation is sent
+export async function addPendingInvite(fromUserId: string, toUserId: string) {
+    const fromUserRef = doc(db, 'users', fromUserId);
+    await updateDoc(fromUserRef, {
+        pendingInvites: arrayUnion(toUserId)
+    });
+}
+
+// Used when an invitation is accepted
+export async function acceptContactInvite(userAId: string, userBId: string) {
+    const batch = writeBatch(db);
+
+    const userARef = doc(db, 'users', userAId);
+    const userBRef = doc(db, 'users', userBId);
+    
+    // Add each user to the other's contacts list
+    batch.update(userARef, { contacts: arrayUnion(userBId) });
+    batch.update(userBRef, { contacts: arrayUnion(userAId) });
+
+    await batch.commit();
 }

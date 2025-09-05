@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/auth-context';
-import { getAllUsers, addUserToContacts, getUser } from '@/lib/users';
+import { getAllUsers, getUser } from '@/lib/users';
 import type { User } from '@/lib/types';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,8 +11,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { UserPlus, Check } from 'lucide-react';
+import { UserPlus, Check, Clock } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { sendContactRequest } from '@/lib/actions';
+
 
 export default function AddPeoplePage() {
     const { user: currentUser } = useAuth();
@@ -20,7 +22,7 @@ export default function AddPeoplePage() {
     const [allUsers, setAllUsers] = useState<User[]>([]);
     const [currentUserData, setCurrentUserData] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-    const [adding, setAdding] = useState<string | null>(null);
+    const [inviting, setInviting] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
@@ -38,29 +40,31 @@ export default function AddPeoplePage() {
         loadData();
     }, [currentUser]);
 
-    const handleAddContact = async (contactId: string) => {
-        if (!currentUser) return;
-        setAdding(contactId);
+    const handleInvite = async (invitee: User) => {
+        if (!currentUser || !currentUserData) return;
+        setInviting(invitee.id);
         try {
-            await addUserToContacts(currentUser.uid, contactId);
-            // Manually update local state to give instant feedback
+            await sendContactRequest(currentUserData, invitee);
+            
+            // Optimistically update the current user's data to reflect the pending invite
             setCurrentUserData(prev => ({
                 ...prev!,
-                contacts: [...(prev?.contacts || []), contactId]
+                pendingInvites: [...(prev?.pendingInvites || []), invitee.id]
             }));
-            const contact = allUsers.find(u => u.id === contactId);
+
             toast({
-                title: 'Contact Added',
-                description: `${contact?.name} has been added to your network.`
+                title: 'Invite Sent',
+                description: `Your invitation to ${invitee.name} has been sent.`
             });
         } catch (error) {
+            console.error(error);
             toast({
                 variant: 'destructive',
                 title: 'Error',
-                description: 'Failed to add contact.'
+                description: 'Failed to send invite. Please try again.'
             });
         } finally {
-            setAdding(null);
+            setInviting(null);
         }
     };
 
@@ -72,7 +76,7 @@ export default function AddPeoplePage() {
 
     if (loading) {
         return (
-            <div>
+            <div className="container mx-auto p-4 sm:p-6 lg:p-8">
                 <PageHeader title="Add People to Your Network" />
                 <Card>
                     <CardContent className="pt-6 space-y-4">
@@ -84,10 +88,10 @@ export default function AddPeoplePage() {
     }
     
     return (
-        <div>
+        <div className="container mx-auto p-4 sm:p-6 lg:p-8">
             <PageHeader title="Add People to Your Network" />
             <p className="mb-4 text-muted-foreground">
-                Add people to your network to start sharing personal expenses with them.
+                Invite people to your network to start sharing personal expenses with them.
             </p>
             <div className="mb-4">
                 <Input 
@@ -101,7 +105,9 @@ export default function AddPeoplePage() {
                     <ul className="space-y-4">
                         {filteredUsers.map(user => {
                             const isContact = currentUserData?.contacts?.includes(user.id);
-                            const isAdding = adding === user.id;
+                            const isPending = currentUserData?.pendingInvites?.includes(user.id);
+                            const isInviting = inviting === user.id;
+
                             return (
                                 <li key={user.id} className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
@@ -116,16 +122,20 @@ export default function AddPeoplePage() {
                                     </div>
                                     <Button 
                                         size="sm"
-                                        onClick={() => handleAddContact(user.id)}
-                                        disabled={isContact || isAdding}
+                                        onClick={() => handleInvite(user)}
+                                        disabled={isContact || isPending || isInviting}
                                     >
                                         {isContact ? (
                                             <>
                                                 <Check className="mr-2 h-4 w-4" /> Added
                                             </>
-                                        ) : isAdding ? 'Adding...' : (
+                                        ) : isPending ? (
                                             <>
-                                                <UserPlus className="mr-2 h-4 w-4" /> Add
+                                                <Clock className="mr-2 h-4 w-4" /> Pending
+                                            </>
+                                        ) : isInviting ? 'Inviting...' : (
+                                            <>
+                                                <UserPlus className="mr-2 h-4 w-4" /> Invite
                                             </>
                                         )}
                                     </Button>
