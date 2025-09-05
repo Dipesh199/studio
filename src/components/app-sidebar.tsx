@@ -58,8 +58,14 @@ export default function AppSidebar() {
     
     const relatedUserIds = new Set<string>();
     expenses.forEach(expense => {
-      expense.participants.forEach(id => relatedUserIds.add(id));
-      relatedUserIds.add(expense.paidById);
+      // For personal 'payment' expenses, only add the other participant
+      if (expense.description.startsWith('Payment from')) {
+         const otherPerson = expense.participants.find(p => p !== user.uid);
+         if(otherPerson) relatedUserIds.add(otherPerson);
+      } else {
+         expense.participants.forEach(id => relatedUserIds.add(id));
+         relatedUserIds.add(expense.paidById);
+      }
     });
 
     relatedUserIds.delete(user.uid);
@@ -123,7 +129,7 @@ export default function AppSidebar() {
                     const balanceType = getBalanceTypeForUser(person.id);
                     return (
                         <SidebarMenuItem key={person.id}>
-                             <Link href="#" className="flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                             <Link href={`/people/${person.id}`} className="flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                                 <Avatar className="size-6">
                                     <AvatarImage src={person.avatarUrl} />
                                     <AvatarFallback>{person.name[0]}</AvatarFallback>
