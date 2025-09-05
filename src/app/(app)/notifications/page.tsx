@@ -17,6 +17,7 @@ import { BellOff, Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Timestamp } from 'firebase/firestore';
 import { handleContactRequest } from '@/lib/actions';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 function formatCurrency(amount: number) {
     return new Intl.NumberFormat('en-US', {
@@ -36,14 +37,33 @@ function formatDate(date: string | Date | Timestamp): string {
     return date.toDate().toLocaleDateString();
 }
 
-function ContactInviteNotification({ notification }: { notification: Notification }) {
+
+function NotificationRow({ notification }: { notification: Notification }) {
     const { user } = useAuth();
     const { toast } = useToast();
     const [isActioning, setIsActioning] = useState(false);
-    const data = notification.data as ContactInviteData;
     const currentUserId = user!.uid;
 
-    const handleAction = async (action: 'accept' | 'decline') => {
+    const handleExpenseAction = async (action: 'approve' | 'reject') => {
+        const data = notification.data as ExpenseInviteData;
+        setIsActioning(true);
+        try {
+            if (action === 'approve') {
+                await approveExpense(data.expenseId, currentUserId);
+            } else {
+                await rejectExpense(data.expenseId, currentUserId);
+            }
+            await markNotificationAsRead(notification.id);
+            toast({ title: `Expense ${action === 'approve' ? 'Approved' : 'Rejected'}` });
+        } catch (error) {
+            toast({ title: 'Error', description: `Failed to ${action} expense.`, variant: 'destructive' });
+        } finally {
+            setIsActioning(false);
+        }
+    };
+
+    const handleContactAction = async (action: 'accept' | 'decline') => {
+        const data = notification.data as ContactInviteData;
         setIsActioning(true);
         try {
             await handleContactRequest(notification.id, data.fromUserId, currentUserId, action);
@@ -58,101 +78,66 @@ function ContactInviteNotification({ notification }: { notification: Notificatio
             setIsActioning(false);
         }
     }
+    
+    const data = notification.data;
+    const fromUser = 'fromUserName' in data ? { name: data.fromUserName, avatar: data.fromUserAvatar } : null;
 
     return (
-        <div className={cn("flex items-center justify-between p-4 rounded-lg transition-colors", !notification.read && 'bg-accent/40')}>
-            <div className="flex items-start gap-4">
-                <Image 
-                    src={data.fromUserAvatar} 
-                    alt={data.fromUserName} 
-                    width={40} 
-                    height={40} 
-                    className="rounded-full"
-                    data-ai-hint="person avatar"
-                />
-                <div>
-                    <p className="font-medium">
-                        <span className="font-bold">{data.fromUserName}</span> wants to connect with you.
+        <TableRow className={cn(!notification.read && 'bg-accent/40 hover:bg-accent/50')}>
+            <TableCell>
+                 {fromUser && (
+                    <div className="flex items-center gap-3">
+                        <Image 
+                            src={fromUser.avatar} 
+                            alt={fromUser.name} 
+                            width={32} 
+                            height={32} 
+                            className="rounded-full"
+                            data-ai-hint="person avatar"
+                        />
+                        <span className="font-medium">{fromUser.name}</span>
+                    </div>
+                )}
+            </TableCell>
+            <TableCell>
+                {notification.type === 'contact_invite' && (
+                    <p>Wants to connect with you.</p>
+                )}
+                {notification.type === 'expense_invite' && (
+                    <p>
+                        Invited you to an expense: <span className="font-medium">"{(data as ExpenseInviteData).expenseDescription}"</span> for <span className="font-semibold">{formatCurrency((data as ExpenseInviteData).amount)}</span>
                     </p>
-                    <p className="text-muted-foreground">Accepting will add them to your expense network.</p>
-                </div>
-            </div>
-             <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={() => handleAction('accept')} disabled={isActioning}>
-                    <Check className="mr-2 h-4 w-4" /> Accept
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => handleAction('decline')} disabled={isActioning}>
-                    <X className="mr-2 h-4 w-4" /> Decline
-                </Button>
-            </div>
-        </div>
+                )}
+            </TableCell>
+             <TableCell className="text-muted-foreground">
+                {formatDate(notification.createdAt)}
+            </TableCell>
+            <TableCell className="text-right">
+                {notification.type === 'contact_invite' && (
+                     <div className="flex items-center justify-end gap-2">
+                        <Button size="sm" variant="outline" onClick={() => handleContactAction('accept')} disabled={isActioning}>
+                            <Check className="mr-2 h-4 w-4" /> Accept
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleContactAction('decline')} disabled={isActioning}>
+                            <X className="mr-2 h-4 w-4" /> Decline
+                        </Button>
+                    </div>
+                )}
+                 {notification.type === 'expense_invite' && (
+                     <div className="flex items-center justify-end gap-2">
+                        <Button size="sm" variant="outline" onClick={() => handleExpenseAction('approve')} disabled={isActioning}>
+                            <Check className="mr-2 h-4 w-4" /> Accept
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleExpenseAction('reject')} disabled={isActioning}>
+                            <X className="mr-2 h-4 w-4" /> Reject
+                        </Button>
+                    </div>
+                )}
+            </TableCell>
+        </TableRow>
     )
 }
 
-
-function ExpenseInviteNotification({ notification }: { notification: Notification }) {
-    const { user } = useAuth();
-    const { toast } = useToast();
-    const [isActioning, setIsActioning] = useState(false);
-    const data = notification.data as ExpenseInviteData;
-    const currentUserId = user!.uid;
-
-    const handleApprove = async () => {
-        setIsActioning(true);
-        try {
-            await approveExpense(data.expenseId, currentUserId);
-            await markNotificationAsRead(notification.id);
-            toast({ title: 'Expense Approved', description: 'The expense has been added to your balance.' });
-        } catch (error) {
-            toast({ title: 'Error', description: 'Failed to approve expense.', variant: 'destructive' });
-        } finally {
-            setIsActioning(false);
-        }
-    };
-
-    const handleReject = async () => {
-        setIsActioning(true);
-        try {
-            await rejectExpense(data.expenseId, currentUserId);
-            await markNotificationAsRead(notification.id);
-            toast({ title: 'Expense Rejected' });
-        } catch (error) {
-            toast({ title: 'Error', description: 'Failed to reject expense.', variant: 'destructive' });
-        } finally {
-            setIsActioning(false);
-        }
-    };
-
-    return (
-        <div className={cn("flex items-center justify-between p-4 rounded-lg transition-colors", !notification.read && 'bg-accent/40')}>
-            <div className="flex items-start gap-4">
-                <Image 
-                    src={data.fromUserAvatar} 
-                    alt={data.fromUserName} 
-                    width={40} 
-                    height={40} 
-                    className="rounded-full"
-                    data-ai-hint="person avatar"
-                />
-                <div>
-                    <p className="font-medium">
-                        <span className="font-bold">{data.fromUserName}</span> invited you to an expense:
-                    </p>
-                    <p className="text-muted-foreground">"{data.expenseDescription}"</p>
-                     <p className="text-sm font-semibold mt-1">Your share: {formatCurrency(data.amount)}</p>
-                </div>
-            </div>
-             <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={handleApprove} disabled={isActioning}>
-                    <Check className="mr-2 h-4 w-4" /> Accept
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleReject} disabled={isActioning}>
-                    <X className="mr-2 h-4 w-4" /> Reject
-                </Button>
-            </div>
-        </div>
-    )
-}
 
 export default function NotificationsPage() {
     const { user } = useAuth();
@@ -162,29 +147,27 @@ export default function NotificationsPage() {
     useEffect(() => {
         // Mark notifications as read when the page is viewed
         if (notifications.length > 0) {
-            notifications.forEach(n => {
-                if (!n.read) {
-                    markNotificationAsRead(n.id);
-                }
-            })
+            const unread = notifications.filter(n => !n.read);
+            if (unread.length > 0) {
+                 // Delay marking as read slightly so user sees the "new" state
+                setTimeout(() => {
+                    unread.forEach(n => markNotificationAsRead(n.id));
+                }, 1000);
+            }
         }
     }, [notifications]);
 
     const sortedNotifications = useMemo(() => {
         return [...notifications].sort((a, b) => {
+            // Prioritize unread notifications, then sort by date
+            if (a.read !== b.read) {
+                return a.read ? 1 : -1;
+            }
             const dateA = a.createdAt instanceof Date ? a.createdAt.getTime() : (typeof a.createdAt === 'string' ? new Date(a.createdAt).getTime() : a.createdAt.toMillis());
             const dateB = b.createdAt instanceof Date ? b.createdAt.getTime() : (typeof b.createdAt === 'string' ? new Date(b.createdAt).getTime() : b.createdAt.toMillis());
             return dateB - dateA;
         });
     }, [notifications]);
-
-    const unreadNotifications = useMemo(() => {
-        return sortedNotifications.filter(n => !n.read);
-    }, [sortedNotifications]);
-    
-    const readNotifications = useMemo(() => {
-        return sortedNotifications.filter(n => n.read);
-    }, [sortedNotifications]);
 
 
     return (
@@ -192,10 +175,10 @@ export default function NotificationsPage() {
             <PageHeader title="Notifications" />
 
             <Card>
-                <CardContent className="pt-6">
+                <CardContent className="pt-0">
                     {loading ? (
-                        <div className="space-y-4">
-                            {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
+                        <div className="space-y-4 pt-6">
+                            {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
                         </div>
                     ) : sortedNotifications.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-64 text-center">
@@ -204,43 +187,21 @@ export default function NotificationsPage() {
                             <p className="text-muted-foreground mt-2">You're all caught up!</p>
                         </div>
                     ) : (
-                        <div className="space-y-6">
-                            {unreadNotifications.length > 0 && (
-                                <div className="space-y-2">
-                                     <h3 className="text-lg font-semibold">New</h3>
-                                     <ul className="space-y-2">
-                                       {unreadNotifications.map(notification => (
-                                           <li key={notification.id}>
-                                               {notification.type === 'expense_invite' && (
-                                                   <ExpenseInviteNotification notification={notification} />
-                                               )}
-                                               {notification.type === 'contact_invite' && (
-                                                   <ContactInviteNotification notification={notification} />
-                                               )}
-                                           </li>
-                                       ))}
-                                    </ul>
-                                </div>
-                            )}
-
-                             {readNotifications.length > 0 && (
-                                <div className="space-y-2">
-                                     <h3 className="text-lg font-semibold text-muted-foreground">Read</h3>
-                                     <ul className="space-y-2 opacity-60">
-                                       {readNotifications.map(notification => (
-                                           <li key={notification.id}>
-                                               {notification.type === 'expense_invite' && (
-                                                   <ExpenseInviteNotification notification={notification} />
-                                               )}
-                                                {notification.type === 'contact_invite' && (
-                                                   <ContactInviteNotification notification={notification} />
-                                               )}
-                                           </li>
-                                       ))}
-                                    </ul>
-                                </div>
-                            )}
-                        </div>
+                       <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>From</TableHead>
+                                    <TableHead>Request</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead className="text-right">Action</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {sortedNotifications.map(notification => (
+                                    <NotificationRow key={notification.id} notification={notification} />
+                                ))}
+                            </TableBody>
+                        </Table>
                     )}
                 </CardContent>
             </Card>
