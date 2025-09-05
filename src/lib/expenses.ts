@@ -23,7 +23,7 @@ export async function createExpense(expenseData: Omit<Expense, 'id'>) {
     // Firestore expects a Timestamp object for dates, not an ISO string.
     const dataToSave = {
         ...expenseData,
-        date: Timestamp.fromDate(new Date(expenseData.date)),
+        date: Timestamp.fromDate(new Date(expenseData.date as string)),
     };
     await addDoc(expensesCollection, dataToSave);
 }

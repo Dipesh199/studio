@@ -66,7 +66,7 @@ interface SaveExpenseDialogProps {
   users: User[];
   currentUserId: string;
   expenseToEdit?: Expense | null;
-  defaultToPersonal?: boolean;
+  defaultPersonalUserId?: string;
 }
 
 export default function SaveExpenseDialog({
@@ -76,7 +76,7 @@ export default function SaveExpenseDialog({
   users,
   currentUserId,
   expenseToEdit,
-  defaultToPersonal = false,
+  defaultPersonalUserId,
 }: SaveExpenseDialogProps) {
   const { toast } = useToast();
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -99,10 +99,11 @@ export default function SaveExpenseDialog({
 
   // If only one group is passed, it's the context for the expense.
   const isGroupContext = groups.length === 1 && groups[0].id !== 'personal';
+  const isPersonContext = !!defaultPersonalUserId;
   
   const getDefaultGroupId = () => {
     if (isGroupContext) return groups[0].id;
-    if (defaultToPersonal) return 'personal';
+    if (isPersonContext) return 'personal';
     return '';
   }
 
@@ -131,11 +132,11 @@ export default function SaveExpenseDialog({
           amount: 0,
           groupId: getDefaultGroupId(),
           paidById: currentUserId,
-          personalExpenseUserId: '',
+          personalExpenseUserId: defaultPersonalUserId || '',
         });
       }
     }
-  }, [open, isEditMode, expenseToEdit, isGroupContext, defaultToPersonal, currentUserId, form, groups]);
+  }, [open, isEditMode, expenseToEdit, isGroupContext, isPersonContext, defaultPersonalUserId, currentUserId, form, groups]);
 
 
   const selectedGroupId = form.watch('groupId');
@@ -222,9 +223,6 @@ export default function SaveExpenseDialog({
       }
     }
 
-    // The date from firestore is an object, so we must handle it carefully.
-    // For new expenses, we create a new ISO string.
-    // For existing expenses, we pass the original date object.
     const expensePayload: Partial<Expense> = {
       description: data.description,
       amount: data.amount,
@@ -261,16 +259,23 @@ export default function SaveExpenseDialog({
     }
   };
 
+  const getDialogDescription = () => {
+    if (isEditMode) return "Update the details of your expense."
+    if (isGroupContext) return `Adding expense to "${groups.find(g => g.id === form.getValues('groupId'))?.name}"`
+    if (isPersonContext) {
+      const personName = users.find(u => u.id === defaultPersonalUserId)?.name;
+      return `Adding personal expense with "${personName}"`
+    }
+    return "Select a group or a person for a personal expense."
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>{isEditMode ? 'Edit Expense' : 'Add Expense'}</DialogTitle>
           <DialogDescription>
-             {isGroupContext && !isEditMode
-              ? `Adding expense to "${groups[0].name}"`
-              : "Enter the details of the expense. Select a group or a person for a personal expense."
-             }
+             {getDialogDescription()}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -319,7 +324,7 @@ export default function SaveExpenseDialog({
               />
             </div>
 
-            {!isGroupContext && (
+            {!isGroupContext && !isPersonContext && (
                 <div className="space-y-2">
                     <FormField
                     control={form.control}
@@ -351,7 +356,7 @@ export default function SaveExpenseDialog({
             )}
 
 
-            {selectedGroupId === 'personal' && (
+            {selectedGroupId === 'personal' && !isPersonContext && (
                <div className="space-y-2">
                 <FormField
                   control={form.control}

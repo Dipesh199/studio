@@ -157,6 +157,7 @@ export default function PersonDetailPage() {
                 users={allUsers}
                 currentUserId={currentUser.uid}
                 expenseToEdit={expenseToEdit}
+                defaultPersonalUserId={person.id}
             />
 
             {expenseToDelete && (
