@@ -87,7 +87,7 @@ export default function SettleUpDialog({ currentUser, otherUser, amount, type }:
           </DialogDescription>
         </DialogHeader>
         <div className="my-4 rounded-lg border p-4 text-center">
-            <p className="text-sm text-muted-foreground">{fromUser.name} paid {toUser.name}</p>
+            <p className="text-sm text-muted-foreground">{fromUser.name} is paying {toUser.name}</p>
             <p className="text-3xl font-bold">{formatCurrency(amount)}</p>
         </div>
         <DialogFooter>

@@ -1,4 +1,6 @@
 
+import type { Timestamp } from 'firebase/firestore';
+
 export type User = {
   id: string;
   name: string;
@@ -19,5 +21,5 @@ export type Expense = {
   paidById: string;
   groupId: string; // 'personal' for personal expenses
   participants: string[]; // for personal expenses or group expense members at the time of creation
-  date: string; // ISO string
+  date: string | Timestamp; // ISO string for new dates, Timestamp from Firestore
 };

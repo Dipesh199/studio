@@ -25,12 +25,24 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import SaveExpenseDialog from '@/components/save-expense-dialog';
 import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
+import type { Timestamp } from 'firebase/firestore';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
   }).format(amount);
+}
+
+function formatDate(date: string | Date | Timestamp): string {
+    if (typeof date === 'string') {
+        return new Date(date).toLocaleDateString();
+    }
+    if (date instanceof Date) {
+        return date.toLocaleDateString();
+    }
+    // It's a Firestore Timestamp
+    return date.toDate().toLocaleDateString();
 }
 
 export default function HistoryPage() {
@@ -82,7 +94,11 @@ export default function HistoryPage() {
     );
   }
 
-  const sortedExpenses = [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const sortedExpenses = [...expenses].sort((a, b) => {
+    const dateA = a.date instanceof Date ? a.date.getTime() : (typeof a.date === 'string' ? new Date(a.date).getTime() : a.date.toMillis());
+    const dateB = b.date instanceof Date ? b.date.getTime() : (typeof b.date === 'string' ? new Date(b.date).getTime() : b.date.toMillis());
+    return dateB - dateA;
+  });
 
   const getGroupName = (expense: Expense) => {
     if (expense.groupId === 'personal') {
@@ -140,7 +156,7 @@ export default function HistoryPage() {
                 const payer = users.find((u) => u.id === expense.paidById);
                 return (
                   <TableRow key={expense.id}>
-                    <TableCell>{new Date(expense.date).toLocaleDateString()}</TableCell>
+                    <TableCell>{formatDate(expense.date)}</TableCell>
                     <TableCell className="font-medium">{expense.description}</TableCell>
                     <TableCell>{getGroupName(expense)}</TableCell>
                     <TableCell>

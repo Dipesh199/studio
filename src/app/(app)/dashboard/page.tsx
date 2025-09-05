@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { DeleteExpenseDialog } from '@/components/delete-expense-dialog';
+import type { Timestamp } from 'firebase/firestore';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -28,6 +29,18 @@ function formatCurrency(amount: number) {
     currency: 'USD',
   }).format(amount);
 }
+
+function formatDate(date: string | Date | Timestamp): string {
+    if (typeof date === 'string') {
+        return new Date(date).toLocaleDateString();
+    }
+    if (date instanceof Date) {
+        return date.toLocaleDateString();
+    }
+    // It's a Firestore Timestamp
+    return date.toDate().toLocaleDateString();
+}
+
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -115,7 +128,12 @@ export default function DashboardPage() {
   const totalYouOwe = allBalances.reduce((acc, b) => (b.type === 'youOwe' ? acc + b.amount : acc), 0);
   const netBalance = totalOwedToYou - totalYouOwe;
 
-  const recentExpenses = [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
+  const recentExpenses = [...expenses].sort((a, b) => {
+    const dateA = a.date instanceof Date ? a.date.getTime() : (typeof a.date === 'string' ? new Date(a.date).getTime() : a.date.toMillis());
+    const dateB = b.date instanceof Date ? b.date.getTime() : (typeof b.date === 'string' ? new Date(b.date).getTime() : b.date.toMillis());
+    return dateB - dateA;
+  }).slice(0, 5);
+
 
   return (
     <>
@@ -218,7 +236,7 @@ export default function DashboardPage() {
                             const share = expense.amount / expense.participants.length;
                             const yourShareAmount = youPaid ? expense.amount - share : (expense.participants.includes(currentUserId) ? -share : 0);
 
-                            if (Math.abs(yourShareAmount) < 0.01) return null;
+                            if (Math.abs(yourShareAmount) < 0.01 && !expense.description.startsWith('Payment')) return null;
                             
                             return (
                             <TableRow key={expense.id}>
@@ -235,7 +253,7 @@ export default function DashboardPage() {
                                         {youPaid ? 'You paid' : `${users.find(u => u.id === expense.paidById)?.name || 'Someone'} paid`} {formatCurrency(expense.amount)}
                                     </p>
                                 </TableCell>
-                                <TableCell>{new Date(expense.date).toLocaleDateString()}</TableCell>
+                                <TableCell>{formatDate(expense.date)}</TableCell>
                                 <TableCell className="text-right">
                                     <span className={`font-medium ${yourShareAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                         {yourShareAmount >= 0 ? '+' : '-'} {formatCurrency(Math.abs(yourShareAmount))}

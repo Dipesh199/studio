@@ -20,21 +20,21 @@ export function getExpensesForGroup(groupId: string) {
 
 // Create a new expense
 export async function createExpense(expenseData: Omit<Expense, 'id'>) {
-    await addDoc(expensesCollection, {
+    // Firestore expects a Timestamp object for dates, not an ISO string.
+    const dataToSave = {
         ...expenseData,
-        // Ensure date is a Firestore Timestamp if it's not already
-        date: expenseData.date ? Timestamp.fromDate(new Date(expenseData.date)) : serverTimestamp(),
-    });
+        date: Timestamp.fromDate(new Date(expenseData.date)),
+    };
+    await addDoc(expensesCollection, dataToSave);
 }
 
 // Update an existing expense
 export async function updateExpense(expenseId: string, expenseData: Partial<Omit<Expense, 'id'>>) {
     const expenseRef = doc(db, 'expenses', expenseId);
-    await updateDoc(expenseRef, {
-        ...expenseData,
-        // Ensure date is a Firestore Timestamp if it's not already
-        ...(expenseData.date && { date: Timestamp.fromDate(new Date(expenseData.date)) }),
-    });
+    
+    // The date from Firestore is already a Timestamp object. We don't need to convert it again.
+    // The payload will contain the correct date format.
+    await updateDoc(expenseRef, expenseData);
 }
 
 // Delete an expense

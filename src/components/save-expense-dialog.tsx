@@ -197,12 +197,15 @@ export default function SaveExpenseDialog({
       }
     }
 
-    const expensePayload = {
+    // The date from firestore is an object, so we must handle it carefully.
+    // For new expenses, we create a new ISO string.
+    // For existing expenses, we pass the original date object.
+    const expensePayload: Partial<Expense> = {
       description: data.description,
       amount: data.amount,
       groupId: data.groupId,
       paidById: data.paidById,
-      participants: participants,
+      participants: Array.from(new Set(participants)), // Ensure unique participants
       date: isEditMode ? expenseToEdit.date : new Date().toISOString(),
     };
     
@@ -214,7 +217,7 @@ export default function SaveExpenseDialog({
                 description: `${data.description} has been successfully updated.`,
             });
         } else {
-            await createExpense(expensePayload);
+            await createExpense(expensePayload as Omit<Expense, 'id'>);
             toast({
                 title: 'Expense Added!',
                 description: `${data.description} for $${data.amount} has been recorded.`,
