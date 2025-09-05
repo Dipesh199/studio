@@ -117,13 +117,13 @@ export default function AppSidebar() {
         </SidebarMenu>
         <Separator className="my-2" />
         <SidebarGroup>
-            <SidebarGroupLabel className="flex items-center justify-between">
+             <SidebarGroupLabel className="flex items-center justify-between">
                 <div className='flex items-center gap-2'>
                     <Handshake />
                     People
                 </div>
                  <SidebarGroupAction asChild>
-                    <button onClick={() => setAddPersonalExpenseOpen(true)} aria-label="Add personal expense">
+                    <button onClick={() => setAddPersonalExpenseOpen(true)} aria-label="Add person to expense network">
                         <Plus />
                     </button>
                 </SidebarGroupAction>
