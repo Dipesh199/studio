@@ -18,10 +18,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Checkbox } from '@/components/ui/checkbox';
 import type { User, Group } from '@/lib/types';
 import { ScrollArea } from './ui/scroll-area';
 import { useAuth } from '@/contexts/auth-context';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { Badge } from './ui/badge';
 
 const createGroupSchema = z.object({
   name: z.string().min(1, 'Group name is required.'),
@@ -45,6 +46,7 @@ export default function CreateGroupDialog({
 }: CreateGroupDialogProps) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState('');
 
   const otherUsers = users.filter(u => u.id !== currentUser?.uid);
 
@@ -55,6 +57,23 @@ export default function CreateGroupDialog({
       members: [],
     },
   });
+
+  const selectedMemberIds = form.watch('members');
+  const selectedMembers = otherUsers.filter(u => selectedMemberIds.includes(u.id));
+
+  const availableUsers = otherUsers
+    .filter(u => !selectedMemberIds.includes(u.id))
+    .filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || (u as any).email?.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const handleAddMember = (userId: string) => {
+    const currentMembers = form.getValues('members');
+    form.setValue('members', [...currentMembers, userId]);
+  };
+
+  const handleRemoveMember = (userId: string) => {
+    const currentMembers = form.getValues('members');
+    form.setValue('members', currentMembers.filter(id => id !== userId));
+  }
 
   const onSubmit = (data: CreateGroupFormValues) => {
     if (!currentUser) {
@@ -75,12 +94,19 @@ export default function CreateGroupDialog({
       description: `The group "${data.name}" has been successfully created.`,
     });
     form.reset();
+    setSearchQuery('');
     onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+    <Dialog open={open} onOpenChange={(isOpen) => {
+        if (!isOpen) {
+            form.reset();
+            setSearchQuery('');
+        }
+        onOpenChange(isOpen);
+    }}>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Create a New Group</DialogTitle>
           <DialogDescription>
@@ -103,50 +129,55 @@ export default function CreateGroupDialog({
               )}
             />
             
-            <FormField
+            <div className='space-y-2'>
+              <FormLabel>Add Members</FormLabel>
+               <p className="text-sm text-muted-foreground">You are automatically included in the group.</p>
+              <Input 
+                placeholder="Search by name or email..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            
+            <ScrollArea className="h-40 rounded-md border">
+                <div className="p-2">
+                    {availableUsers.length > 0 ? availableUsers.map((user) => (
+                        <div key={user.id} className="flex items-center justify-between p-2 hover:bg-muted rounded-md">
+                           <div className="flex items-center gap-2">
+                             <Avatar className="h-8 w-8">
+                               <AvatarImage src={user.avatarUrl} alt={user.name} />
+                               <AvatarFallback>{user.name[0]}</AvatarFallback>
+                             </Avatar>
+                             <span>{user.name}</span>
+                           </div>
+                           <Button type="button" size="sm" variant="outline" onClick={() => handleAddMember(user.id)}>Add</Button>
+                        </div>
+                    )) : (
+                        <p className="p-4 text-center text-sm text-muted-foreground">No users found.</p>
+                    )}
+                </div>
+            </ScrollArea>
+            
+            {selectedMembers.length > 0 && (
+                <div>
+                    <h4 className="text-sm font-medium mb-2">Selected Members</h4>
+                    <div className="flex flex-wrap gap-2">
+                        {selectedMembers.map(member => (
+                            <Badge key={member.id} variant="secondary" className="flex items-center gap-1.5">
+                                {member.name}
+                                <button type="button" onClick={() => handleRemoveMember(member.id)} className="rounded-full hover:bg-muted-foreground/20 p-0.5">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                </button>
+                            </Badge>
+                        ))}
+                    </div>
+                </div>
+            )}
+             <FormField
               control={form.control}
               name="members"
               render={() => (
                 <FormItem>
-                    <FormLabel>Select Members</FormLabel>
-                    <p className="text-sm text-muted-foreground">You are automatically included in the group.</p>
-                    <ScrollArea className="h-40 rounded-md border">
-                        <div className="p-4">
-                            {otherUsers.map((user) => (
-                                <FormField
-                                key={user.id}
-                                control={form.control}
-                                name="members"
-                                render={({ field }) => {
-                                    return (
-                                    <FormItem
-                                        key={user.id}
-                                        className="flex flex-row items-start space-x-3 space-y-0"
-                                    >
-                                        <FormControl>
-                                        <Checkbox
-                                            checked={field.value?.includes(user.id)}
-                                            onCheckedChange={(checked) => {
-                                            return checked
-                                                ? field.onChange([...(field.value || []), user.id])
-                                                : field.onChange(
-                                                    field.value?.filter(
-                                                    (value) => value !== user.id
-                                                    )
-                                                )
-                                            }}
-                                        />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">
-                                        {user.name}
-                                        </FormLabel>
-                                    </FormItem>
-                                    )
-                                }}
-                                />
-                            ))}
-                        </div>
-                    </ScrollArea>
                     <FormMessage />
                 </FormItem>
               )}
