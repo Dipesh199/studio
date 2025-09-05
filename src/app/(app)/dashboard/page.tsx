@@ -18,6 +18,7 @@ import { getGroupsForUser } from '@/lib/groups';
 import { getExpensesForUser } from '@/lib/expenses';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -172,70 +173,48 @@ export default function DashboardPage() {
             {recentExpenses.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No recent expenses to show.</p>
             ) : (
-                <ul className="space-y-4">
-                {recentExpenses.map((expense) => {
-                    const payer = users.find((u) => u.id === expense.paidById);
-                    const isPersonal = expense.groupId === 'personal';
-                    const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
-                    const youPaid = expense.paidById === currentUserId;
-                    
-                    let descriptionText = '';
-                    if (youPaid) {
-                        descriptionText = 'You paid for';
-                    } else {
-                        descriptionText = `${payer?.name || 'Someone'} paid for`;
-                    }
-                    
-                    let share = expense.amount / expense.participants.length;
-                    
-                    let subheadingText = '';
-                    if (isPersonal) {
-                        const otherMemberId = expense.participants.find(p => p !== currentUserId);
-                        const otherMember = users.find(u => u.id === otherMemberId);
-                        if(youPaid) {
-                            subheadingText = `You lent ${otherMember?.name || 'someone'} ${formatCurrency(share)}`;
-                        } else {
-                            subheadingText = `${payer?.name || 'Someone'} lent you ${formatCurrency(share)}`;
-                        }
-                    } else { // Group expense
-                        if(youPaid) {
-                            subheadingText = `You lent the group ${formatCurrency(expense.amount - share)}`;
-                        } else {
-                            subheadingText = `You borrowed ${formatCurrency(share)}`;
-                        }
-                    }
+                 <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Description</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead className="text-right">Your Share</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {recentExpenses.map((expense) => {
+                            const isPersonal = expense.groupId === 'personal';
+                            const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
+                            const youPaid = expense.paidById === currentUserId;
+                            const share = expense.amount / expense.participants.length;
+                            const yourShareAmount = youPaid ? expense.amount - share : -share;
 
-
-                    return (
-                    <li key={expense.id} className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
-                            <CircleDollarSign className="h-5 w-5 text-secondary-foreground" />
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <p className="font-medium">{expense.description}</p>
-                                {group ? (
-                                    <Badge variant="outline">{group.name}</Badge>
-                                ) : (
-                                    <Badge variant="secondary">Personal</Badge>
-                                )}
-                            </div>
-                            <p className="text-sm text-muted-foreground">
-                                {subheadingText}
-                            </p>
-                        </div>
-                        </div>
-                        <div className="text-right">
-                            <p className={`font-medium ${youPaid ? 'text-green-600' : 'text-red-600'}`}>
-                                {youPaid ? '+' : '-'} {formatCurrency(youPaid ? expense.amount - share : share)}
-                            </p>
-                            <p className="text-sm text-muted-foreground">{new Date(expense.date).toLocaleDateString()}</p>
-                        </div>
-                    </li>
-                    );
-                })}
-                </ul>
+                            return (
+                            <TableRow key={expense.id}>
+                                <TableCell>
+                                    <div className="flex items-center gap-2">
+                                        <p className="font-medium">{expense.description}</p>
+                                        {group ? (
+                                            <Badge variant="outline">{group.name}</Badge>
+                                        ) : (
+                                            <Badge variant="secondary">Personal</Badge>
+                                        )}
+                                    </div>
+                                    <p className="text-sm text-muted-foreground">
+                                        {youPaid ? 'You paid' : `${users.find(u => u.id === expense.paidById)?.name || 'Someone'} paid`} {formatCurrency(expense.amount)}
+                                    </p>
+                                </TableCell>
+                                <TableCell>{new Date(expense.date).toLocaleDateString()}</TableCell>
+                                <TableCell className="text-right">
+                                    <span className={`font-medium ${yourShareAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        {yourShareAmount >= 0 ? '+' : '-'} {formatCurrency(Math.abs(yourShareAmount))}
+                                    </span>
+                                </TableCell>
+                            </TableRow>
+                            );
+                        })}
+                    </TableBody>
+                </Table>
             )}
           </CardContent>
         </Card>

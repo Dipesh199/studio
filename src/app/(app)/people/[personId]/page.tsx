@@ -21,7 +21,7 @@ import { calculateBalances } from '@/lib/balance';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { Badge } from '@/components/ui/badge';
 import { getGroupsForUser } from '@/lib/groups';
-import { CircleDollarSign } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 
 function formatCurrency(amount: number) {
@@ -60,7 +60,7 @@ export default function PersonDetailPage() {
     }, [personId]);
 
     const relevantExpenses = useMemo(() => {
-        return allExpenses.filter(expense => expense.participants.includes(personId));
+        return allExpenses.filter(expense => expense.participants.includes(personId)).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [allExpenses, personId]);
 
     const balances = useMemo(() => {
@@ -162,39 +162,48 @@ export default function PersonDetailPage() {
                         {relevantExpenses.length === 0 ? (
                             <p className="text-sm text-muted-foreground">No shared expenses with {person.name}.</p>
                         ) : (
-                            <ul className="space-y-4">
-                            {relevantExpenses.map((expense) => {
-                                const payer = allUsers.find((u) => u.id === expense.paidById);
-                                const isPersonal = expense.groupId === 'personal';
-                                const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
-                                
-                                return (
-                                <li key={expense.id} className="flex items-center justify-between">
-                                    <div className="flex items-center gap-3">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
-                                        <CircleDollarSign className="h-5 w-5 text-secondary-foreground" />
-                                    </div>
-                                    <div>
-                                        <div className="flex items-center gap-2">
-                                            <p className="font-medium">{expense.description}</p>
-                                            {group ? (
-                                                <Badge variant="outline">{group.name}</Badge>
-                                            ) : (
-                                                <Badge variant="secondary">Personal</Badge>
-                                            )}
-                                        </div>
-                                        <p className="text-sm text-muted-foreground">
-                                            {payer?.id === currentUser.uid ? 'You' : payer?.name} paid {formatCurrency(expense.amount)}
-                                        </p>
-                                    </div>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-sm text-muted-foreground">{new Date(expense.date).toLocaleDateString()}</p>
-                                    </div>
-                                </li>
-                                );
-                            })}
-                            </ul>
+                             <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Description</TableHead>
+                                        <TableHead>Paid By</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead className="text-right">Amount</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {relevantExpenses.map((expense) => {
+                                        const payer = allUsers.find((u) => u.id === expense.paidById);
+                                        const isPersonal = expense.groupId === 'personal';
+                                        const group = isPersonal ? null : groups.find((g) => g.id === expense.groupId);
+                                        
+                                        return (
+                                            <TableRow key={expense.id}>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="font-medium">{expense.description}</p>
+                                                        {group ? (
+                                                            <Badge variant="outline">{group.name}</Badge>
+                                                        ) : (
+                                                            <Badge variant="secondary">Personal</Badge>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-2">
+                                                        {payer && (
+                                                            <Image src={payer.avatarUrl} alt={payer.name} width={24} height={24} className="rounded-full" data-ai-hint="person avatar"/>
+                                                        )}
+                                                        <span>{payer?.id === currentUser.uid ? 'You' : payer?.name}</span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>{new Date(expense.date).toLocaleDateString()}</TableCell>
+                                                <TableCell className="text-right font-mono">{formatCurrency(expense.amount)}</TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
                         )}
                     </CardContent>
                 </Card>
