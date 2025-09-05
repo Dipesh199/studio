@@ -2,7 +2,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Home, Users, History, LogOut } from 'lucide-react';
+import { Home, Users, History, LogOut, Handshake } from 'lucide-react';
 import Link from 'next/link';
 import {
   SidebarHeader,
@@ -11,16 +11,41 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
 } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Logo } from '@/components/icons';
 import { useAuth } from '@/contexts/auth-context';
 import { Button } from './ui/button';
+import { useFirestoreQuery } from '@/hooks/use-firestore-query';
+import { getExpensesForUser } from '@/lib/expenses';
+import { useEffect, useMemo, useState } from 'react';
+import { getAllUsers } from '@/lib/users';
+import type { User, Expense, Group } from '@/lib/types';
+import { calculateBalances } from '@/lib/balance';
+import { getGroupsForUser } from '@/lib/groups';
+import { Skeleton } from './ui/skeleton';
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const { user, signOut, loading } = useAuth();
+  const [allUsers, setAllUsers] = useState<User[]>([]);
+
+  const expensesQuery = useMemo(() => (user ? getExpensesForUser(user.uid) : null), [user]);
+  const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
+  const groupsQuery = useMemo(() => (user ? getGroupsForUser(user.uid) : null), [user]);
+  const { data: groups, loading: groupsLoading } = useFirestoreQuery(groupsQuery);
+
+
+  useEffect(() => {
+    async function loadUsers() {
+      const users = await getAllUsers();
+      setAllUsers(users);
+    }
+    loadUsers();
+  }, []);
 
   const menuItems = [
     { href: '/dashboard', label: 'Dashboard', icon: Home },
@@ -28,7 +53,33 @@ export default function AppSidebar() {
     { href: '/history', label: 'History', icon: History },
   ];
 
+  const peopleWithWhomIHaveExpenses = useMemo(() => {
+    if (!user || !expenses.length || !allUsers.length) return [];
+    
+    const relatedUserIds = new Set<string>();
+    expenses.forEach(expense => {
+      expense.participants.forEach(id => relatedUserIds.add(id));
+      relatedUserIds.add(expense.paidById);
+    });
+
+    relatedUserIds.delete(user.uid);
+    
+    return allUsers.filter(u => relatedUserIds.has(u.id));
+
+  }, [user, expenses, allUsers]);
+
+  const balances = useMemo(() => {
+      if (!user || !expenses.length || !allUsers.length || !groups) return [];
+      return calculateBalances(user.uid, expenses, allUsers, groups);
+  }, [user, expenses, allUsers, groups]);
+
+
   if(loading) return null;
+
+  const getBalanceTypeForUser = (userId: string) => {
+    const balance = balances.find(b => b.userId === userId);
+    return balance?.type;
+  }
 
   return (
     <>
@@ -44,7 +95,7 @@ export default function AppSidebar() {
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
-                isActive={pathname === item.href}
+                isActive={pathname.startsWith(item.href)}
                 tooltip={{ children: item.label }}
               >
                 <Link href={item.href}>
@@ -55,6 +106,38 @@ export default function AppSidebar() {
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
+        <Separator className="my-2" />
+        <SidebarGroup>
+            <SidebarGroupLabel className="flex items-center gap-2">
+                <Handshake />
+                People
+            </SidebarGroupLabel>
+            <SidebarMenu>
+                {expensesLoading || groupsLoading ? (
+                  <>
+                    <Skeleton className="h-8 w-full" />
+                    <Skeleton className="h-8 w-full" />
+                  </>
+                ) : (
+                  peopleWithWhomIHaveExpenses.map(person => {
+                    const balanceType = getBalanceTypeForUser(person.id);
+                    return (
+                        <SidebarMenuItem key={person.id}>
+                             <Link href="#" className="flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                                <Avatar className="size-6">
+                                    <AvatarImage src={person.avatarUrl} />
+                                    <AvatarFallback>{person.name[0]}</AvatarFallback>
+                                </Avatar>
+                                <span className="flex-1 truncate">{person.name}</span>
+                                {balanceType === 'owesYou' && <div className="h-2 w-2 rounded-full bg-green-500" title="Owes you" />}
+                                {balanceType === 'youOwe' && <div className="h-2 w-2 rounded-full bg-red-500" title="You owe" />}
+                            </Link>
+                        </SidebarMenuItem>
+                    )
+                  })
+                )}
+            </SidebarMenu>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <Separator className="my-2" />
