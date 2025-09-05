@@ -6,11 +6,12 @@ import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { groups as initialGroups, users } from '@/lib/data';
+import { groups as initialGroups } from '@/lib/data';
 import type { Group } from '@/lib/types';
 import { Users } from 'lucide-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import CreateGroupDialog from '@/components/create-group-dialog';
+import { users } from '@/lib/users';
 
 export default function GroupsPage() {
   const [groups, setGroups] = useState<Group[]>(initialGroups);

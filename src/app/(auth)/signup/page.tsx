@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -38,7 +38,13 @@ export default function SignUpPage() {
   const onSubmit = async (data: SignupFormValues) => {
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const displayName = data.email.split('@')[0];
+      await updateProfile(userCredential.user, { 
+          displayName,
+          photoURL: `https://i.pravatar.cc/150?u=${userCredential.user.uid}`
+      });
+      
       router.push('/dashboard');
     } catch (error: any) {
       console.error('Error signing up: ', error);

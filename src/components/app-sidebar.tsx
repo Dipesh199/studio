@@ -1,3 +1,4 @@
+
 'use client';
 
 import { usePathname } from 'next/navigation';
@@ -61,11 +62,14 @@ export default function AppSidebar() {
              <div className="flex items-center gap-3 p-2">
                 <Avatar className="size-9">
                     {user.photoURL && <AvatarImage src={user.photoURL} alt={user.displayName || 'User'} />}
-                    <AvatarFallback>{user.displayName?.charAt(0) || 'U'}</AvatarFallback>
+                    <AvatarFallback>{user.displayName?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1 overflow-hidden">
                     <p className="truncate text-sm font-medium text-sidebar-foreground">
                     {user.displayName}
+                    </p>
+                    <p className="truncate text-xs text-sidebar-foreground/70">
+                    {user.email}
                     </p>
                 </div>
                 <button onClick={signOut} className="text-sidebar-foreground/70 hover:text-sidebar-foreground">

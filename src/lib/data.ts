@@ -1,11 +1,5 @@
-import type { User, Group, Expense } from '@/lib/types';
 
-export const users: User[] = [
-  { id: 'user-1', name: 'You', avatarUrl: 'https://i.pravatar.cc/150?u=user-1' },
-  { id: 'user-2', name: 'Jane Doe', avatarUrl: 'https://i.pravatar.cc/150?u=user-2' },
-  { id: 'user-3', name: 'John Smith', avatarUrl: 'https://i.pravatar.cc/150?u=user-3' },
-  { id: 'user-4', name: 'Emily White', avatarUrl: 'https://i.pravatar.cc/150?u=user-4' },
-];
+import type { Group, Expense } from '@/lib/types';
 
 export const groups: Group[] = [
   {

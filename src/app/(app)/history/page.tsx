@@ -1,3 +1,4 @@
+
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,7 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { expenses, users, groups } from '@/lib/data';
+import { expenses, groups } from '@/lib/data';
+import { users } from '@/lib/users';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 
 function formatCurrency(amount: number) {

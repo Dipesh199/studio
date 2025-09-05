@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { users, groups, expenses, getCurrentUserId } from '@/lib/data';
+import { groups, expenses, getCurrentUserId } from '@/lib/data';
 import { calculateBalances } from '@/lib/balance';
 import type { User } from '@/lib/types';
 import { CircleDollarSign, Scale } from 'lucide-react';
@@ -13,6 +13,7 @@ import SettleUpDialog from '@/components/settle-up-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import AddExpenseDialog from '@/components/add-expense-dialog';
 import { useState } from 'react';
+import { users } from '@/lib/users';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -25,7 +26,7 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
   const currentUserId = user ? user.uid : getCurrentUserId();
-  const currentUser = users.find((u) => u.id === currentUserId) as User; // This will need to be replaced with a dynamic user lookup
+  const currentUser = { id: user?.uid, name: user?.displayName, avatarUrl: user?.photoURL } as User;
   
   const allBalances = calculateBalances(currentUserId, expenses, users);
   
@@ -82,9 +83,7 @@ export default function DashboardPage() {
                         {allBalances.map(balance => {
                             const otherUser = users.find(u => u.id === balance.userId);
                             if (!otherUser) return null;
-                            // This would be the current user from auth
-                            const currentUserForDialog = users.find(u => u.id === currentUserId) as User;
-                            if (!currentUserForDialog) return null;
+                            if (!currentUser) return null;
                             return (
                                 <li key={balance.userId} className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
@@ -97,7 +96,7 @@ export default function DashboardPage() {
                                         </div>
                                     </div>
                                     <SettleUpDialog 
-                                        currentUser={currentUserForDialog}
+                                        currentUser={currentUser}
                                         otherUser={otherUser}
                                         amount={balance.amount}
                                         type={balance.type}
