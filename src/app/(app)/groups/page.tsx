@@ -1,21 +1,29 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { groups as initialGroups, users as allUsers } from '@/lib/data';
-import type { Group } from '@/lib/types';
+import type { Group, User } from '@/lib/types';
 import { Users } from 'lucide-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import CreateGroupDialog from '@/components/create-group-dialog';
-import { users } from '@/lib/users';
+import { getAllUsers } from '@/lib/users';
 
 export default function GroupsPage() {
-  const [groups, setGroups] = useState<Group[]>(initialGroups);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [allUsers, setAllUsers] = useState<User[]>([]);
   const [isCreateGroupOpen, setCreateGroupOpen] = useState(false);
+
+  useEffect(() => {
+    async function loadUsers() {
+      const users = await getAllUsers();
+      setAllUsers(users);
+    }
+    loadUsers();
+  }, []);
 
   const handleGroupCreated = (newGroup: Group) => {
     setGroups(prevGroups => [...prevGroups, newGroup]);
@@ -30,12 +38,11 @@ export default function GroupsPage() {
       <CreateGroupDialog 
         open={isCreateGroupOpen}
         onOpenChange={setCreateGroupOpen}
-        users={allUsers}
         onGroupCreated={handleGroupCreated}
       />
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {groups.map((group) => {
-          const groupMembers = group.members.map(memberId => users.find(u => u.id === memberId)).filter(Boolean) as (typeof users[0])[];
+          const groupMembers = group.members.map(memberId => allUsers.find(u => u.id === memberId)).filter(Boolean) as User[];
           return (
             <Card key={group.id}>
               <CardHeader>

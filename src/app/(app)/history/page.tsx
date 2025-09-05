@@ -1,7 +1,10 @@
 
+'use client';
+
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { PageHeader } from '@/components/page-header';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -11,8 +14,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { expenses, groups } from '@/lib/data';
-import { users } from '@/lib/users';
+import { getAllUsers } from '@/lib/users';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import type { User } from '@/lib/types';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -22,6 +26,15 @@ function formatCurrency(amount: number) {
 }
 
 export default function HistoryPage() {
+  const [users, setUsers] = useState<User[]>([]);
+  useEffect(() => {
+    const fetchUsers = async () => {
+      const userList = await getAllUsers();
+      setUsers(userList);
+    };
+    fetchUsers();
+  }, []);
+
   const sortedExpenses = [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
@@ -49,7 +62,7 @@ export default function HistoryPage() {
                   <TableRow key={expense.id}>
                     <TableCell>{new Date(expense.date).toLocaleDateString()}</TableCell>
                     <TableCell className="font-medium">{expense.description}</TableCell>
-                    <TableCell>{group?.name}</TableCell>
+                    <TableCell>{group?.name || 'Personal'}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         {payer && (

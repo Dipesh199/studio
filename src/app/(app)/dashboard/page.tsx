@@ -12,8 +12,8 @@ import { CircleDollarSign, Scale } from 'lucide-react';
 import SettleUpDialog from '@/components/settle-up-dialog';
 import { useAuth } from '@/contexts/auth-context';
 import AddExpenseDialog from '@/components/add-expense-dialog';
-import { useState } from 'react';
-import { users } from '@/lib/users';
+import { useState, useEffect } from 'react';
+import { getAllUsers } from '@/lib/users';
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-US', {
@@ -25,8 +25,18 @@ function formatCurrency(amount: number) {
 export default function DashboardPage() {
   const { user } = useAuth();
   const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
+  const [users, setUsers] = useState<User[]>([]);
+
+  useEffect(() => {
+    async function loadUsers() {
+      const allUsers = await getAllUsers();
+      setUsers(allUsers);
+    }
+    loadUsers();
+  }, []);
+  
   const currentUserId = user ? user.uid : getCurrentUserId();
-  const currentUser = { id: user?.uid, name: user?.displayName, avatarUrl: user?.photoURL } as User;
+  const currentUser = { id: user?.uid, name: user?.displayName, avatarUrl: user?.photoURL, email: user?.email } as User;
   
   const allBalances = calculateBalances(currentUserId, expenses, users);
   

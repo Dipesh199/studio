@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -23,7 +23,7 @@ import { ScrollArea } from './ui/scroll-area';
 import { useAuth } from '@/contexts/auth-context';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
-import { users as allUsers } from '@/lib/data';
+import { getAllUsers } from '@/lib/users';
 
 const createGroupSchema = z.object({
   name: z.string().min(1, 'Group name is required.'),
@@ -35,19 +35,28 @@ type CreateGroupFormValues = z.infer<typeof createGroupSchema>;
 interface CreateGroupDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  users: User[];
   onGroupCreated: (newGroup: Group) => void;
 }
 
 export default function CreateGroupDialog({
   open,
   onOpenChange,
-  users: initialUsers, // renamed to avoid conflict
   onGroupCreated,
 }: CreateGroupDialogProps) {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
+  const [allUsers, setAllUsers] = useState<User[]>([]);
+
+  useEffect(() => {
+    async function fetchUsers() {
+      const users = await getAllUsers();
+      setAllUsers(users);
+    }
+    if (open) {
+      fetchUsers();
+    }
+  }, [open]);
 
   const otherUsers = allUsers.filter(u => u.id !== currentUser?.uid);
 
@@ -64,7 +73,7 @@ export default function CreateGroupDialog({
 
   const availableUsers = otherUsers
     .filter(u => !selectedMemberIds.includes(u.id))
-    .filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || u.email.toLowerCase().includes(searchQuery.toLowerCase()));
+    .filter(u => u.name.toLowerCase().includes(searchQuery.toLowerCase()) || (u.email && u.email.toLowerCase().includes(searchQuery.toLowerCase())));
 
   const handleAddMember = (userId: string) => {
     const currentMembers = form.getValues('members');
@@ -149,7 +158,7 @@ export default function CreateGroupDialog({
                            <div className="flex items-center gap-2">
                              <Avatar className="h-8 w-8">
                                <AvatarImage src={user.avatarUrl} alt={user.name} />
-                               <AvatarFallback>{user.name[0]}</AvatarFallback>
+                               <AvatarFallback>{user.name ? user.name[0] : 'U'}</AvatarFallback>
                              </Avatar>
                              <div>
                                 <p className="font-medium">{user.name}</p>
