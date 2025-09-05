@@ -2,7 +2,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Home, Users, History, LogOut, Handshake } from 'lucide-react';
+import { Home, Users, History, LogOut, Handshake, Plus } from 'lucide-react';
 import Link from 'next/link';
 import {
   SidebarHeader,
@@ -13,6 +13,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
+  SidebarGroupAction,
 } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -27,11 +28,13 @@ import type { User, Expense, Group } from '@/lib/types';
 import { calculateBalances } from '@/lib/balance';
 import { getGroupsForUser } from '@/lib/groups';
 import { Skeleton } from './ui/skeleton';
+import SaveExpenseDialog from './save-expense-dialog';
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const { user, signOut, loading } = useAuth();
   const [allUsers, setAllUsers] = useState<User[]>([]);
+  const [isAddExpenseOpen, setAddExpenseOpen] = useState(false);
 
   const expensesQuery = useMemo(() => (user ? getExpensesForUser(user.uid) : null), [user]);
   const { data: expenses, loading: expensesLoading } = useFirestoreQuery(expensesQuery);
@@ -80,7 +83,7 @@ export default function AppSidebar() {
   }, [user, expenses, allUsers, groups]);
 
 
-  if(loading) return null;
+  if(loading || !user) return null;
 
   const getBalanceTypeForUser = (userId: string) => {
     const balance = balances.find(b => b.userId === userId);
@@ -114,9 +117,16 @@ export default function AppSidebar() {
         </SidebarMenu>
         <Separator className="my-2" />
         <SidebarGroup>
-            <SidebarGroupLabel className="flex items-center gap-2">
-                <Handshake />
-                People
+            <SidebarGroupLabel className="flex items-center justify-between">
+                <div className='flex items-center gap-2'>
+                    <Handshake />
+                    People
+                </div>
+                 <SidebarGroupAction asChild>
+                    <button onClick={() => setAddExpenseOpen(true)} aria-label="Add personal expense">
+                        <Plus />
+                    </button>
+                </SidebarGroupAction>
             </SidebarGroupLabel>
             <SidebarMenu>
                 {expensesLoading || groupsLoading ? (
@@ -173,6 +183,13 @@ export default function AppSidebar() {
             </div>
         )}
       </SidebarFooter>
+       <SaveExpenseDialog
+        open={isAddExpenseOpen}
+        onOpenChange={setAddExpenseOpen}
+        groups={[]}
+        users={allUsers}
+        currentUserId={user.uid}
+      />
     </>
   );
 }
