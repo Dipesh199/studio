@@ -125,7 +125,13 @@ export default function SaveExpenseDialog({
       if (!personalExpenseUserId) return users.filter(u => u.id === currentUserId);
       const selectedUser = users.find(u => u.id === personalExpenseUserId);
       const currentUser = users.find(u => u.id === currentUserId);
-      return [currentUser, selectedUser].filter(Boolean) as User[];
+      const payerList = [currentUser, selectedUser].filter(Boolean) as User[];
+      // Remove duplicates
+      return payerList.filter((user, index, self) =>
+        index === self.findIndex((u) => (
+          u.id === user.id
+        ))
+      );
     }
     const group = groups.find(g => g.id === selectedGroupId);
     if (!group) return users.filter(u => u.id === currentUserId); // Default to just current user if no group selected
