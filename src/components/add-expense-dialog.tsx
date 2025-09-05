@@ -198,3 +198,6 @@ export default function AddExpenseDialog({ trigger }: { trigger: ReactElement })
           </form>
         </Form>
       </DialogContent>
+    </Dialog>
+  );
+}
