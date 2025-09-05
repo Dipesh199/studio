@@ -118,7 +118,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className={`text-2xl font-bold ${netBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {formatCurrency(netBalance)}
+              {netBalance >= 0 ? '+' : '-'} {formatCurrency(Math.abs(netBalance))}
             </div>
             <p className="text-xs text-muted-foreground">
               {netBalance >= 0 ? 'You are owed this amount in total' : 'You owe this amount in total'}
